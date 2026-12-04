@@ -1,0 +1,24 @@
+# Personal financial data
+data/
+*.db
+*.db-journal
+*.sqlite*
+statements/
+*.ofx
+*.csv
+*.xlsx
+
+# Secrets
+.env
+.env.*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Local tooling
+.claude/settings.local.json
+.vscode/
+.idea/
+Thumbs.db

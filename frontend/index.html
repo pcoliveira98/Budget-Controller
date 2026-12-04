@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Budget Controller</title>
+  <link rel="stylesheet" href="/static/style.css?v=3">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1>💰 Budget Controller</h1>
+    <nav>
+      <button data-tab="dashboard" class="active">Dashboard</button>
+      <button data-tab="transactions">Lançamentos</button>
+      <button data-tab="accounts">Contas</button>
+      <button data-tab="categories">Categorias</button>
+    </nav>
+    <div class="month-picker">
+      <button id="month-prev" aria-label="Mês anterior">‹</button>
+      <span id="month-label"></span>
+      <button id="month-next" aria-label="Próximo mês">›</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="tab-dashboard" class="tab">
+      <div class="cards">
+        <div class="card"><span>Receitas do mês</span><strong id="kpi-income" class="pos"></strong></div>
+        <div class="card"><span>Despesas do mês</span><strong id="kpi-expenses" class="neg"></strong></div>
+        <div class="card"><span>Saldo do mês</span><strong id="kpi-month-balance"></strong></div>
+        <div class="card"><span>Patrimônio total</span><strong id="kpi-net-worth"></strong></div>
+      </div>
+      <div class="grid2">
+        <div class="panel">
+          <h2>Para onde foi o dinheiro</h2>
+          <div class="chart"><canvas id="chart-categories"></canvas></div>
+          <p id="empty-categories" class="empty" hidden>Nenhuma despesa neste mês.</p>
+        </div>
+        <div class="panel">
+          <h2>Evolução (últimos 12 meses)</h2>
+          <div class="chart"><canvas id="chart-history"></canvas></div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="panel">
+          <h2>Gastos por categoria</h2>
+          <ul id="category-bars" class="bars"></ul>
+        </div>
+        <div class="panel">
+          <h2>Maiores gastos do mês</h2>
+          <ul id="top-expenses" class="list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-transactions" class="tab" hidden>
+      <div class="toolbar">
+        <input id="filter-search" type="search" placeholder="Buscar descrição…">
+        <select id="filter-account"></select>
+        <select id="filter-category"></select>
+        <button class="primary" id="new-transaction">+ Novo lançamento</button>
+      </div>
+      <div class="panel table-wrap">
+        <table>
+          <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Conta</th><th class="right">Valor</th></tr></thead>
+          <tbody id="transactions-table"></tbody>
+        </table>
+        <p id="empty-transactions" class="empty" hidden>Nenhum lançamento neste mês. Clique em “+ Novo lançamento”.</p>
+      </div>
+    </section>
+
+    <section id="tab-accounts" class="tab" hidden>
+      <div class="toolbar"><button class="primary" id="new-account">+ Nova conta</button></div>
+      <div id="accounts-list" class="cards"></div>
+    </section>
+
+    <section id="tab-categories" class="tab" hidden>
+      <div class="toolbar"><button class="primary" id="new-category">+ Nova categoria</button></div>
+      <div class="grid2">
+        <div class="panel"><h2>Despesas</h2><ul id="categories-expense" class="list"></ul></div>
+        <div class="panel"><h2>Receitas</h2><ul id="categories-income" class="list"></ul></div>
+      </div>
+    </section>
+  </main>
+
+  <button class="fab" id="fab" title="Novo lançamento">+</button>
+
+  <dialog id="transaction-modal">
+    <form id="transaction-form">
+      <h2 id="transaction-title">Novo lançamento</h2>
+      <div class="type-toggle">
+        <label><input type="radio" name="type" value="expense" checked> Despesa</label>
+        <label><input type="radio" name="type" value="income"> Receita</label>
+      </div>
+      <label>Valor (R$)<input name="amount" inputmode="decimal" placeholder="0,00" required></label>
+      <label>Descrição<input name="description" placeholder="Ex.: Mercado Extra"></label>
+      <label>Data<input name="date" type="date" required></label>
+      <label>Categoria<select name="category_id"></select></label>
+      <label>Conta<select name="account_id" required></select></label>
+      <div class="actions">
+        <button type="button" class="danger" id="transaction-delete" hidden>Excluir</button>
+        <span class="spacer"></span>
+        <button type="button" class="cancel">Cancelar</button>
+        <button type="submit" class="primary">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="account-modal">
+    <form id="account-form">
+      <h2>Conta</h2>
+      <label>Nome<input name="name" required></label>
+      <label>Tipo
+        <select name="type">
+          <option value="checking">Conta corrente</option>
+          <option value="savings">Poupança</option>
+          <option value="credit_card">Cartão de crédito</option>
+          <option value="cash">Dinheiro</option>
+          <option value="investment">Investimento</option>
+          <option value="crypto">Cripto</option>
+        </select>
+      </label>
+      <label>Saldo inicial (R$)<input name="initial_balance" inputmode="decimal" placeholder="0,00"></label>
+      <label>Cor<input name="color" type="color"></label>
+      <label class="check"><input name="active" type="checkbox" checked> Ativa</label>
+      <div class="actions">
+        <button type="button" class="danger" id="account-delete" hidden>Excluir</button>
+        <span class="spacer"></span>
+        <button type="button" class="cancel">Cancelar</button>
+        <button type="submit" class="primary">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="category-modal">
+    <form id="category-form">
+      <h2>Categoria</h2>
+      <label>Nome<input name="name" required></label>
+      <label>Tipo
+        <select name="type"><option value="expense">Despesa</option><option value="income">Receita</option></select>
+      </label>
+      <label>Cor<input name="color" type="color"></label>
+      <div class="actions">
+        <button type="button" class="danger" id="category-delete" hidden>Excluir</button>
+        <span class="spacer"></span>
+        <button type="button" class="cancel">Cancelar</button>
+        <button type="submit" class="primary">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status"></div>
+  <script src="/static/app.js?v=3"></script>
+</body>
+</html>
