@@ -5,6 +5,7 @@ from pydantic import Base64Bytes, BaseModel, Field, StringConstraints
 
 EntryType = Annotated[str, Field(pattern="^(income|expense)$")]
 Pattern = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2)]
+Email = Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
 
 
 class AccountIn(BaseModel):
@@ -56,3 +57,12 @@ class ImportCommitIn(BaseModel):
     account_id: int
     entries: list[ImportEntry]
     mapping: Optional[dict] = None
+
+
+class Credentials(BaseModel):
+    email: Email
+    password: str = Field(max_length=128)
+
+
+class NewUser(Credentials):
+    password: str = Field(min_length=8, max_length=128)

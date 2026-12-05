@@ -1,11 +1,23 @@
+import { request } from "./http.js";
+import { accessToken, refreshSession } from "./session.js";
+
+let onUnauthorized = () => {};
+
+export const setUnauthorizedHandler = (handler) => (onUnauthorized = handler);
+
+const authorization = () => (accessToken() ? { Authorization: `Bearer ${accessToken()}` } : {});
+
+const send = (path, options) => request("/api" + path, { ...options, headers: authorization() });
+
 export async function api(path, options = {}) {
-  const response = await fetch("/api" + path, {
-    headers: { "Content-Type": "application/json" }, ...options,
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(typeof error.detail === "string" ? error.detail : "Erro ao salvar");
+  try {
+    return await send(path, options);
+  } catch (err) {
+    if (err.status !== 401) throw err;
+    if (!(await refreshSession())) {
+      onUnauthorized();
+      throw err;
+    }
+    return send(path, options);
   }
-  return response.json();
 }

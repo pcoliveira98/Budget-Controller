@@ -8,6 +8,18 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
+  <section id="login-screen" class="login" hidden>
+    <form id="login-form" class="panel login-card">
+      <h1>💰 Budget Controller</h1>
+      <h2 id="login-title">Entrar</h2>
+      <label class="field">E-mail<input name="email" type="email" autocomplete="email" required></label>
+      <label class="field">Senha<input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="primary" type="submit" id="login-submit">Entrar</button>
+      <button class="link" type="button" id="login-toggle">Criar uma conta</button>
+    </form>
+  </section>
+
+  <div id="app" hidden>
   <header class="topbar">
     <h1>💰 Budget Controller</h1>
     <nav>
@@ -22,6 +34,10 @@
       <button id="month-prev" aria-label="Mês anterior">‹</button>
       <span id="month-label"></span>
       <button id="month-next" aria-label="Próximo mês">›</button>
+    </div>
+    <div class="user-menu">
+      <span id="user-email"></span>
+      <button class="link" id="logout">Sair</button>
     </div>
   </header>
 
@@ -149,6 +165,7 @@
   </main>
 
   <button class="fab" id="fab" title="Novo lançamento">+</button>
+  </div>
 
   <dialog id="transaction-modal">
     <form id="transaction-form">

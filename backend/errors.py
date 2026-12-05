@@ -12,3 +12,11 @@ class ConflictError(DomainError):
 
 class InvalidInputError(DomainError):
     pass
+
+
+class UnauthorizedError(DomainError):
+    pass
+
+
+class TooManyRequestsError(DomainError):
+    pass

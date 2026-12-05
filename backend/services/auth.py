@@ -1,0 +1,76 @@
+import sqlite3
+from dataclasses import dataclass
+
+from ..errors import ConflictError, TooManyRequestsError, UnauthorizedError
+from ..repositories import sessions, users
+from ..security import clock
+from ..security.passwords import hash_password, verify_password
+from ..security.throttle import Throttle
+from ..security.tokens import REFRESH_TTL, create_access_token, decode_access_token, hash_token, new_refresh_token
+
+INVALID_CREDENTIALS = "E-mail ou senha inválidos."
+SESSION_EXPIRED = "Sessão expirada. Entre novamente."
+
+login_throttle = Throttle(limit=5, window=15 * 60)
+
+
+@dataclass(frozen=True)
+class SignedIn:
+    access_token: str
+    refresh_token: str
+    user: dict
+
+
+def register(conn: sqlite3.Connection, email: str, password: str) -> SignedIn:
+    if users.get_by_email(conn, email):
+        raise ConflictError("E-mail já cadastrado.")
+    user_id = users.create(conn, email, hash_password(password))
+    return _start_session(conn, {"id": user_id, "email": email})
+
+
+def login(conn: sqlite3.Connection, email: str, password: str) -> SignedIn:
+    if login_throttle.blocked(email):
+        raise TooManyRequestsError("Muitas tentativas. Tente novamente em alguns minutos.")
+    user = users.get_by_email(conn, email)
+    if not verify_password(password, user and user["password_hash"]):
+        login_throttle.fail(email)
+        raise UnauthorizedError(INVALID_CREDENTIALS)
+    login_throttle.reset(email)
+    sessions.delete_expired_tokens(conn, clock.now())
+    return _start_session(conn, {"id": user["id"], "email": user["email"]})
+
+
+def refresh(conn: sqlite3.Connection, refresh_token: str | None) -> SignedIn:
+    token_hash = hash_token(refresh_token or "")
+    token = sessions.find_refresh_token(conn, token_hash)
+    if not token or token["revoked_at"] is not None or token["expires_at"] <= clock.now():
+        raise UnauthorizedError(SESSION_EXPIRED)
+    if not sessions.mark_used(conn, token_hash, clock.now()):
+        sessions.revoke(conn, token["session_id"], clock.now())
+        conn.commit()  # keep the revocation even though this request fails
+        raise UnauthorizedError(SESSION_EXPIRED)
+    return _issue(conn, users.get(conn, token["user_id"]), token["session_id"])
+
+
+def logout(conn: sqlite3.Connection, refresh_token: str | None) -> None:
+    token = sessions.find_refresh_token(conn, hash_token(refresh_token or ""))
+    if token:
+        sessions.revoke(conn, token["session_id"], clock.now())
+
+
+def authenticate(conn: sqlite3.Connection, access_token: str | None) -> dict:
+    claims = decode_access_token(access_token) if access_token else None
+    if not claims or not sessions.is_active(conn, claims["sid"], int(claims["sub"])):
+        raise UnauthorizedError(SESSION_EXPIRED)
+    return users.get(conn, int(claims["sub"]))
+
+
+def _start_session(conn: sqlite3.Connection, user: dict) -> SignedIn:
+    return _issue(conn, user, sessions.create(conn, user["id"], clock.now()))
+
+
+def _issue(conn: sqlite3.Connection, user: dict, session_id: int) -> SignedIn:
+    now = clock.now()
+    refresh_token = new_refresh_token()
+    sessions.add_refresh_token(conn, session_id, hash_token(refresh_token), now + REFRESH_TTL)
+    return SignedIn(create_access_token(user["id"], session_id, now), refresh_token, user)

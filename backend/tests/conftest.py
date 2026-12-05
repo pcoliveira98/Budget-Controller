@@ -5,20 +5,32 @@ import tempfile
 import pytest
 
 os.environ.setdefault("DATABASE_PATH", os.path.join(tempfile.mkdtemp(), "bootstrap.db"))
+os.environ.setdefault("JWT_SECRET", "test-secret-that-is-long-enough-for-hs256")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
 from backend import database  # noqa: E402
 from backend.database import connection  # noqa: E402
 from backend.main import app  # noqa: E402
+from backend.services import auth  # noqa: E402
+
+OWNER = {"email": "owner@example.com", "password": "owner-password"}
 
 
 @pytest.fixture
-def client(tmp_path, monkeypatch):
+def anonymous_client(tmp_path, monkeypatch):
     monkeypatch.setattr(connection, "DB_PATH", tmp_path / "test.db")
     database.init()
-    with TestClient(app) as test_client:
+    auth.login_throttle.clear()
+    with TestClient(app, base_url="https://testserver") as test_client:
         yield test_client
+
+
+@pytest.fixture
+def client(anonymous_client):
+    response = anonymous_client.post("/api/auth/register", json=OWNER)
+    anonymous_client.headers["Authorization"] = f"Bearer {response.json()['access_token']}"
+    return anonymous_client
 
 
 @pytest.fixture
