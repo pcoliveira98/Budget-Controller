@@ -1,9 +1,13 @@
 services:
   app:
-    build: .
+    build:
+      context: .
+      target: app
     container_name: budget-controller
     ports:
       - "127.0.0.1:8000:8000"   # acessível só a partir desta máquina
     volumes:
       - ./data:/app/data        # o banco (financas.db) fica na pasta data do projeto
+    environment:
+      - COOKIE_SECURE=false     # local http only; never disable it behind a public HTTPS address
     restart: unless-stopped

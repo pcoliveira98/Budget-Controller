@@ -10,18 +10,62 @@ Requires Docker Desktop, no local Python needed.
 
 The container restarts with Docker Desktop until stopped. Run `start.bat` again after code changes to rebuild.
 
-On first run the app creates default categories and a single "Carteira" account. Add your own banks, cards and investment accounts in the Contas tab.
+Add your own banks, cards and investment accounts in the Contas tab.
+
+## Accounts and sessions
+Create an account on the sign-in screen. Passwords are hashed with Argon2id.
+
+Each user only sees and changes their own accounts, categories, entries and rules. New users start with the default categories and a "Carteira" account. The first account created on a database from before sign-in existed takes over its data.
+
+- The access token (JWT, 5 minutes) is kept only in the page memory and sent as `Authorization: Bearer`.
+- The refresh token (30 days) is an `HttpOnly`, `SameSite=Strict` cookie limited to `/api/auth`. Only its SHA-256 hash is stored.
+- Every refresh replaces the refresh token. Reusing an old one ends the whole session, since it means the token was copied.
+- Each request checks that its session is still open, so signing out takes effect immediately.
+- Five failed sign-ins lock that e-mail for 15 minutes.
+
+Settings (environment variables):
+- `JWT_SECRET`: signing key. When unset, a random one is created in `data/jwt-secret`.
+- `COOKIE_SECURE`: defaults to `true`. `docker-compose.yml` sets it to `false` because the local app runs on plain http. Keep it `true` behind HTTPS.
+
+## Importing statements
+In the Importar tab, pick an account and an OFX or CSV file exported by your bank.
+
+- OFX is parsed automatically and is the most reliable format.
+- For CSV, confirm which columns hold the date, description and amount (or debit/credit). The mapping is saved per account.
+- Entries already imported are detected and skipped, so overlapping statements are safe.
+- Categories are suggested by the rules in the Regras tab (case- and accent-insensitive "description contains" match; the longest pattern wins).
 
 ## Backup
 Copy `data/finance.db`.
 
+## Tests
+Run `test.bat`. Both suites run in Docker and fail below 90% coverage.
+
+- Backend (`backend/tests/`): pytest. Covers business rules, the statement parser and the API against a temporary database.
+- Frontend (`frontend/tests/`): Vitest + jsdom. Covers formatting, rendering and user interactions with a mocked API.
+
 ## Structure
-- `backend/`: FastAPI app (`main.py`) and database layer (`db.py`)
-- `frontend/`: HTML, CSS and JS UI, charts with Chart.js
+Business rules live in the backend. The frontend only renders data and handles user interaction.
+
+- **`backend/`**: FastAPI app, Python requirements, pytest config and `tests/`
+  - `routers/`: HTTP only. They validate input with `schemas.py` and call a service.
+  - `services/`: business rules, such as account deletion, rule application, import preview and commit, and the monthly summary.
+  - `repositories/`: SQL queries, one module per table or report.
+  - `statements/`: pure OFX/CSV parsing (amounts, dates, encodings, column detection).
+  - `security/`: password hashing, tokens, sign-in throttling. `settings.py`: environment configuration.
+  - `categorization.py`: rule matching. `errors.py`: domain errors, mapped to HTTP status codes in `main.py`.
+  - `database/`: connection, schema/migrations and default data.
+- **`frontend/`**: `index.html`, `style.css`, Node test tooling and `tests/`
+  - `js/core/`: API client, session (tokens and refresh), DOM helpers, formatting, shared state, navigation and toast.
+  - `js/auth/`: sign-in screen and switching between it and the app.
+  - `js/components/`: reusable UI pieces, such as select options, category tag, amount cell, charts and the create/edit/delete dialog.
+  - `js/<feature>/`: one folder per tab (`dashboard`, `transactions`, `accounts`, `categories`, `import`, `rules`), with a `page.js` and its parts.
+- **Root**: Docker setup and the `start`/`stop`/`test` scripts.
 - `data/`: SQLite database, created on first run
 
 ## Roadmap
 - [x] Phase 1: accounts, categories, transactions and dashboard
-- [ ] Phase 2: bank statement import (CSV/OFX from banks, brokers and exchanges), categorization rules, recurring entries
-- [ ] Phase 3: budgets, subscription detection, alerts, savings goals
-- [ ] Phase 4: automatic backup, export, installments, multi-user/sharing
+- [ ] Phase 2: statement import (OFX/CSV) and categorization rules done; recurring entries pending
+- [ ] Phase 3: authentication. Sign-in, sessions and per-user data done; Google sign-in pending
+- [ ] Phase 4: budgets, subscription detection, alerts, savings goals
+- [ ] Phase 5: automatic backup, export, installments, sharing

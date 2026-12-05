@@ -22,3 +22,9 @@ __pycache__/
 .vscode/
 .idea/
 Thumbs.db
+
+# Test tooling
+node_modules/
+coverage/
+.coverage
+.pytest_cache/
