@@ -1,0 +1,13 @@
+{
+  "name": "budget-controller",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "2.1.8",
+    "jsdom": "25.0.1",
+    "vitest": "2.1.8"
+  }
+}

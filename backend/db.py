@@ -1,8 +1,8 @@
+import os
 import sqlite3
 from pathlib import Path
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-DB_PATH = DATA_DIR / "finance.db"
+DB_PATH = Path(os.environ.get("DATABASE_PATH", Path(__file__).resolve().parent.parent / "data" / "finance.db"))
 
 # Monetary values are stored as integer cents.
 SCHEMA = """
@@ -34,6 +34,26 @@ CREATE TABLE IF NOT EXISTS transactions (
     created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date);
+
+CREATE TABLE IF NOT EXISTS rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    pattern TEXT NOT NULL,
+    category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS import_profiles (
+    account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+    mapping TEXT NOT NULL
+);
+"""
+
+MIGRATIONS = [
+    ("transactions", "external_id", "ALTER TABLE transactions ADD COLUMN external_id TEXT"),
+]
+
+POST_MIGRATION = """
+CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_external
+    ON transactions(account_id, external_id) WHERE external_id IS NOT NULL;
 """
 
 DEFAULT_CATEGORIES = [
@@ -61,7 +81,7 @@ DEFAULT_ACCOUNTS = [
 
 
 def connect() -> sqlite3.Connection:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
@@ -71,6 +91,11 @@ def connect() -> sqlite3.Connection:
 def init() -> None:
     with connect() as conn:
         conn.executescript(SCHEMA)
+        for table, column, sql in MIGRATIONS:
+            columns = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+            if column not in columns:
+                conn.execute(sql)
+        conn.executescript(POST_MIGRATION)
         if conn.execute("SELECT COUNT(*) FROM categories").fetchone()[0] == 0:
             conn.executemany("INSERT INTO categories (name, type, color) VALUES (?,?,?)", DEFAULT_CATEGORIES)
         if conn.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 0:

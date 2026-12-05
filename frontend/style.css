@@ -99,3 +99,23 @@ dialog input[type=color] { padding: 2px; height: 38px; }
   .topbar { padding: 12px 16px; } .month-picker { margin-left: 0; width: 100%; justify-content: center; }
   .grid2 { grid-template-columns: 1fr; }
 }
+
+.hint { color: var(--muted); font-size: .9rem; margin: 0 0 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); }
+.field.grow { flex: 1; }
+.field select, .field input { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+.import-start, #import-mapping { margin-bottom: 16px; }
+.mapping-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.check { display: flex; align-items: center; gap: 8px; }
+.preview-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px; }
+.preview-head .primary { margin-left: auto; }
+.preview-head .primary:disabled { opacity: .5; cursor: default; }
+#import-table tr { cursor: default; }
+#import-table tr.muted td { opacity: .5; }
+#import-table select { padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); max-width: 220px; }
+.badge { font-size: .75rem; padding: 2px 8px; border-radius: 10px; background: var(--bg); color: var(--muted); border: 1px solid var(--border); }
+#rule-form input { flex: 1; min-width: 200px; }
+#rules-list code { font-family: ui-monospace, Consolas, monospace; background: var(--bg); padding: 2px 6px; border-radius: 4px; }
+#rules-list .arrow { color: var(--muted); }
+.icon-button { margin-left: auto; background: none; border: 0; color: var(--muted); font-size: 1.2rem; cursor: pointer; padding: 0 6px; }
+.icon-button:hover { color: var(--neg); }

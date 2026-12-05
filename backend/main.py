@@ -1,13 +1,17 @@
+import base64
+import binascii
+import json
+import sqlite3
 from datetime import date
 from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import db
+from . import db, importer
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 ENTRY_TYPE = "^(income|expense)$"
@@ -40,8 +44,40 @@ class TransactionIn(BaseModel):
     category_id: Optional[int] = None
 
 
+class RuleIn(BaseModel):
+    pattern: str = Field(min_length=2)
+    category_id: int
+
+
+class ImportPreviewIn(BaseModel):
+    account_id: int
+    filename: str
+    content: str
+    mapping: Optional[dict] = None
+
+
+class ImportEntry(BaseModel):
+    date: date
+    amount: int = Field(gt=0)
+    type: str = Field(pattern=ENTRY_TYPE)
+    description: str = ""
+    category_id: Optional[int] = None
+    external_id: str
+
+
+class ImportCommitIn(BaseModel):
+    account_id: int
+    entries: list[ImportEntry]
+    mapping: Optional[dict] = None
+
+
 def rows(cursor):
     return [dict(r) for r in cursor.fetchall()]
+
+
+def load_rules(conn):
+    return rows(conn.execute("""SELECT r.*, c.type AS category_type FROM rules r
+                                JOIN categories c ON c.id = r.category_id"""))
 
 
 @app.get("/api/accounts")
@@ -159,6 +195,98 @@ def delete_transaction(id: int):
     return {"ok": True}
 
 
+@app.get("/api/rules")
+def list_rules():
+    with db.connect() as conn:
+        return rows(conn.execute("""SELECT r.*, c.name AS category_name, c.color AS category_color, c.type AS category_type
+                                    FROM rules r JOIN categories c ON c.id = r.category_id
+                                    ORDER BY c.name, r.pattern"""))
+
+
+@app.post("/api/rules", status_code=201)
+def create_rule(r: RuleIn):
+    with db.connect() as conn:
+        cur = conn.execute("INSERT INTO rules (pattern, category_id) VALUES (?,?)", (r.pattern.strip(), r.category_id))
+        return {"id": cur.lastrowid}
+
+
+@app.put("/api/rules/{id}")
+def update_rule(id: int, r: RuleIn):
+    with db.connect() as conn:
+        cur = conn.execute("UPDATE rules SET pattern=?, category_id=? WHERE id=?", (r.pattern.strip(), r.category_id, id))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Regra não encontrada")
+    return {"ok": True}
+
+
+@app.delete("/api/rules/{id}")
+def delete_rule(id: int):
+    with db.connect() as conn:
+        conn.execute("DELETE FROM rules WHERE id=?", (id,))
+    return {"ok": True}
+
+
+@app.post("/api/rules/apply")
+def apply_rules():
+    with db.connect() as conn:
+        rules = load_rules(conn)
+        pending = conn.execute("SELECT id, description, type FROM transactions WHERE category_id IS NULL").fetchall()
+        updates = [(category_id, t["id"]) for t in pending
+                   if (category_id := importer.match_rule(t["description"], t["type"], rules))]
+        conn.executemany("UPDATE transactions SET category_id=? WHERE id=?", updates)
+    return {"updated": len(updates)}
+
+
+@app.get("/api/import/profile/{account_id}")
+def get_import_profile(account_id: int):
+    with db.connect() as conn:
+        row = conn.execute("SELECT mapping FROM import_profiles WHERE account_id=?", (account_id,)).fetchone()
+    return {"mapping": json.loads(row["mapping"]) if row else None}
+
+
+@app.post("/api/import/preview")
+def import_preview(p: ImportPreviewIn):
+    try:
+        raw = base64.b64decode(p.content)
+    except (binascii.Error, ValueError):
+        raise HTTPException(400, "Arquivo inválido")
+    with db.connect() as conn:
+        mapping = p.mapping
+        if mapping is None:
+            row = conn.execute("SELECT mapping FROM import_profiles WHERE account_id=?", (p.account_id,)).fetchone()
+            mapping = json.loads(row["mapping"]) if row else None
+        try:
+            parsed = importer.parse_file(p.filename, raw, mapping)
+        except importer.ParseError as e:
+            raise HTTPException(422, str(e))
+        rules = load_rules(conn)
+        existing_ids = {r[0] for r in conn.execute(
+            "SELECT external_id FROM transactions WHERE account_id=? AND external_id IS NOT NULL", (p.account_id,))}
+        manual = {(r[0], r[1], r[2]) for r in conn.execute(
+            "SELECT date, amount, type FROM transactions WHERE account_id=? AND external_id IS NULL", (p.account_id,))}
+    for entry in parsed["entries"]:
+        entry["category_id"] = importer.match_rule(entry["description"], entry["type"], rules)
+        entry["duplicate"] = entry["external_id"] in existing_ids
+        entry["possible_duplicate"] = (entry["date"], entry["amount"], entry["type"]) in manual
+    return parsed
+
+
+@app.post("/api/import/commit")
+def import_commit(c: ImportCommitIn):
+    with db.connect() as conn:
+        inserted = 0
+        for e in c.entries:
+            cur = conn.execute("""INSERT OR IGNORE INTO transactions
+                                  (date, amount, type, description, account_id, category_id, external_id)
+                                  VALUES (?,?,?,?,?,?,?)""",
+                               (e.date.isoformat(), e.amount, e.type, e.description, c.account_id, e.category_id, e.external_id))
+            inserted += cur.rowcount
+        if c.mapping:
+            conn.execute("INSERT OR REPLACE INTO import_profiles (account_id, mapping) VALUES (?,?)",
+                         (c.account_id, json.dumps(c.mapping)))
+    return {"inserted": inserted, "ignored": len(c.entries) - inserted}
+
+
 @app.get("/api/summary")
 def summary(month: str):
     with db.connect() as conn:
@@ -188,6 +316,11 @@ def summary(month: str):
                 """).fetchone()[0]
     return {**totals, "month_balance": totals["income"] - totals["expenses"], "net_worth": net_worth,
             "by_category": by_category, "history": history, "top_expenses": top_expenses}
+
+
+@app.exception_handler(sqlite3.IntegrityError)
+async def integrity_error(request, exc):
+    return JSONResponse(status_code=400, content={"detail": "Referência inválida: a conta ou categoria não existe."})
 
 
 @app.middleware("http")

@@ -1,13 +1,35 @@
-FROM python:3.12-slim
+FROM python:3.12-slim AS python-base
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
+COPY backend/requirements.txt ./backend/
+RUN pip install --no-cache-dir -r backend/requirements.txt
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
 
+FROM python-base AS backend-test
+
+COPY backend/requirements-dev.txt ./backend/
+RUN pip install --no-cache-dir -r backend/requirements-dev.txt
 COPY backend ./backend
-COPY frontend ./frontend
+COPY frontend/index.html frontend/style.css ./frontend/
+COPY frontend/js ./frontend/js
+CMD ["pytest", "-c", "backend/pyproject.toml"]
 
+
+FROM node:20-alpine AS frontend-test
+
+ENV TZ=America/Sao_Paulo
+WORKDIR /app/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend ./
+CMD ["npm", "test"]
+
+
+FROM python-base AS app
+
+COPY backend/*.py ./backend/
+COPY frontend/index.html frontend/style.css ./frontend/
+COPY frontend/js ./frontend/js
 EXPOSE 8000
 CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
