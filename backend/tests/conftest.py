@@ -8,14 +8,15 @@ os.environ.setdefault("DATABASE_PATH", os.path.join(tempfile.mkdtemp(), "bootstr
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from backend import db  # noqa: E402
+from backend import database  # noqa: E402
+from backend.database import connection  # noqa: E402
 from backend.main import app  # noqa: E402
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_PATH", tmp_path / "test.db")
-    db.init()
+    monkeypatch.setattr(connection, "DB_PATH", tmp_path / "test.db")
+    database.init()
     with TestClient(app) as test_client:
         yield test_client
 

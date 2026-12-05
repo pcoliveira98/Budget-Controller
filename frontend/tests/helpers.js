@@ -47,7 +47,9 @@ export function mockApi(routes = {}) {
 
 export const lookups = (extra = {}) => ({ "GET /accounts": ACCOUNTS, "GET /categories": CATEGORIES, ...extra });
 
-export const load = (name) => import(`../js/${name}.js`);
+const modules = import.meta.glob("../js/**/*.js");
+
+export const load = (name) => modules[`../js/${name}.js`]();
 
 export const $ = (selector) => document.querySelector(selector);
 

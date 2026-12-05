@@ -1,16 +1,16 @@
-import { initAccounts, renderAccounts } from "./accounts.js";
-import { initCategories, renderCategories } from "./categories.js";
-import { renderDashboard } from "./dashboard.js";
-import { initImport, renderImport } from "./import.js";
-import { initNavigation, refresh, registerTabs } from "./navigation.js";
-import { initRules, renderRules } from "./rules.js";
-import { loadLookups } from "./state.js";
-import { initTransactions, renderTransactions } from "./transactions.js";
+import * as accounts from "./accounts/page.js";
+import * as categories from "./categories/page.js";
+import { initNavigation, refresh, registerPages } from "./core/navigation.js";
+import { loadLookups } from "./core/state.js";
+import * as dashboard from "./dashboard/page.js";
+import * as importPage from "./import/page.js";
+import * as rules from "./rules/page.js";
+import * as transactions from "./transactions/page.js";
 
-registerTabs({
-  dashboard: renderDashboard, transactions: renderTransactions, accounts: renderAccounts,
-  categories: renderCategories, import: renderImport, rules: renderRules,
-});
-[initNavigation, initTransactions, initAccounts, initCategories, initImport, initRules].forEach((init) => init());
+const pages = { dashboard, transactions, accounts, categories, import: importPage, rules };
+
+registerPages(pages);
+initNavigation();
+Object.values(pages).forEach((page) => page.init?.());
 
 export const ready = loadLookups().then(refresh);

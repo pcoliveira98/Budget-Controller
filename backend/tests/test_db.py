@@ -2,7 +2,8 @@ import sqlite3
 
 import pytest
 
-from backend import db
+from backend import database
+from backend.database import connection, seed
 
 OLD_SCHEMA = """
 CREATE TABLE accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, type TEXT NOT NULL DEFAULT 'checking',
@@ -19,38 +20,39 @@ INSERT INTO transactions (date, amount, type, account_id) VALUES ('2026-01-01', 
 
 
 @pytest.fixture
-def database(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_PATH", tmp_path / "nested" / "finance.db")
-    return db
+def db_path(tmp_path, monkeypatch):
+    path = tmp_path / "nested" / "finance.db"
+    monkeypatch.setattr(connection, "DB_PATH", path)
+    return path
 
 
 def count(table):
-    with db.connect() as conn:
+    with connection.connect() as conn:
         return conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
 
 
-def test_first_run_creates_the_file_and_seeds_defaults(database):
+def test_first_run_creates_the_file_and_seeds_defaults(db_path):
     database.init()
 
-    assert database.DB_PATH.exists()
-    assert count("categories") == len(db.DEFAULT_CATEGORIES)
-    assert count("accounts") == len(db.DEFAULT_ACCOUNTS)
+    assert db_path.exists()
+    assert count("categories") == len(seed.DEFAULT_CATEGORIES)
+    assert count("accounts") == len(seed.DEFAULT_ACCOUNTS)
 
 
-def test_init_is_idempotent(database):
+def test_init_is_idempotent(db_path):
     database.init()
     database.init()
-    assert count("categories") == len(db.DEFAULT_CATEGORIES)
+    assert count("categories") == len(seed.DEFAULT_CATEGORIES)
 
 
-def test_migrates_an_existing_database_keeping_user_data(database):
-    database.DB_PATH.parent.mkdir()
-    with sqlite3.connect(database.DB_PATH) as conn:
+def test_migrates_an_existing_database_keeping_user_data(db_path):
+    db_path.parent.mkdir()
+    with sqlite3.connect(db_path) as conn:
         conn.executescript(OLD_SCHEMA)
 
     database.init()
 
-    with db.connect() as conn:
+    with connection.connect() as conn:
         columns = {r["name"] for r in conn.execute("PRAGMA table_info(transactions)")}
         assert "external_id" in columns
         assert [r["name"] for r in conn.execute("SELECT name FROM accounts")] == ["My bank"]
@@ -58,10 +60,10 @@ def test_migrates_an_existing_database_keeping_user_data(database):
         assert count("transactions") == 1
 
 
-def test_external_id_is_unique_per_account(database):
+def test_external_id_is_unique_per_account(db_path):
     database.init()
     insert = "INSERT INTO transactions (date, amount, type, account_id, external_id) VALUES ('2026-01-01', 1, 'expense', 1, ?)"
-    with db.connect() as conn:
+    with connection.connect() as conn:
         conn.execute(insert, ("ofx:1",))
         conn.execute(insert, (None,))
         conn.execute(insert, (None,))
@@ -69,7 +71,7 @@ def test_external_id_is_unique_per_account(database):
             conn.execute(insert, ("ofx:1",))
 
 
-def test_foreign_keys_are_enforced(database):
+def test_foreign_keys_are_enforced(db_path):
     database.init()
-    with db.connect() as conn, pytest.raises(sqlite3.IntegrityError):
+    with connection.connect() as conn, pytest.raises(sqlite3.IntegrityError):
         conn.execute("INSERT INTO transactions (date, amount, type, account_id) VALUES ('2026-01-01', 1, 'expense', 999)")

@@ -7,9 +7,9 @@ let form;
 async function setup(routes = {}) {
   resetPage();
   server = mockApi(lookups(routes));
-  const accounts = await load("accounts");
-  accounts.initAccounts();
-  await accounts.renderAccounts();
+  const page = await load("accounts/page");
+  page.init();
+  await page.render();
   form = $("#account-form").elements;
 }
 

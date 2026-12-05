@@ -8,9 +8,9 @@ let server;
 async function setup(routes = {}) {
   resetPage();
   server = mockApi(lookups({ "GET /rules": RULES, "POST /rules": { id: 5 }, "DELETE /rules/4": { ok: true }, ...routes }));
-  const rules = await load("rules");
-  rules.initRules();
-  await rules.renderRules();
+  const page = await load("rules/page");
+  page.init();
+  await page.render();
 }
 
 beforeEach(() => setup());

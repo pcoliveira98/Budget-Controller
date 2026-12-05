@@ -157,7 +157,7 @@
         <label><input type="radio" name="type" value="expense" checked> Despesa</label>
         <label><input type="radio" name="type" value="income"> Receita</label>
       </div>
-      <label>Valor (R$)<input name="amount" inputmode="decimal" placeholder="0,00" required></label>
+      <label>Valor (R$)<input name="amount" inputmode="decimal" placeholder="0,00" required autofocus></label>
       <label>Descrição<input name="description" placeholder="Ex.: Mercado Extra"></label>
       <label>Data<input name="date" type="date" required></label>
       <label>Categoria<select name="category_id"></select></label>
@@ -174,7 +174,7 @@
   <dialog id="account-modal">
     <form id="account-form">
       <h2>Conta</h2>
-      <label>Nome<input name="name" required></label>
+      <label>Nome<input name="name" required autofocus></label>
       <label>Tipo
         <select name="type">
           <option value="checking">Conta corrente</option>
@@ -200,7 +200,7 @@
   <dialog id="category-modal">
     <form id="category-form">
       <h2>Categoria</h2>
-      <label>Nome<input name="name" required></label>
+      <label>Nome<input name="name" required autofocus></label>
       <label>Tipo
         <select name="type"><option value="expense">Despesa</option><option value="income">Receita</option></select>
       </label>

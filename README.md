@@ -30,9 +30,20 @@ Run `test.bat`. Both suites run in Docker and fail below 90% coverage.
 - Frontend (`frontend/tests/`): Vitest + jsdom. Covers formatting, rendering and user interactions with a mocked API.
 
 ## Structure
-- `backend/`: FastAPI app (`main.py`), database layer (`db.py`), statement parser (`importer.py`), `tests/`, Python requirements and pytest config
-- `frontend/`: HTML, CSS, ES modules in `js/` (one per tab plus shared helpers), charts with Chart.js, `tests/` and the Node test tooling (`package.json`, `vitest.config.js`)
-- Root: Docker setup and the `start`/`stop`/`test` scripts
+Business rules live in the backend. The frontend only renders data and handles user interaction.
+
+- **`backend/`**: FastAPI app, Python requirements, pytest config and `tests/`
+  - `routers/`: HTTP only. They validate input with `schemas.py` and call a service.
+  - `services/`: business rules, such as account deletion, rule application, import preview and commit, and the monthly summary.
+  - `repositories/`: SQL queries, one module per table or report.
+  - `statements/`: pure OFX/CSV parsing (amounts, dates, encodings, column detection).
+  - `categorization.py`: rule matching. `errors.py`: domain errors, mapped to HTTP status codes in `main.py`.
+  - `database/`: connection, schema/migrations and default data.
+- **`frontend/`**: `index.html`, `style.css`, Node test tooling and `tests/`
+  - `js/core/`: API client, DOM helpers, formatting, shared state, navigation and toast.
+  - `js/components/`: reusable UI pieces, such as select options, category tag, amount cell, charts and the create/edit/delete dialog.
+  - `js/<feature>/`: one folder per tab (`dashboard`, `transactions`, `accounts`, `categories`, `import`, `rules`), with a `page.js` and its parts.
+- **Root**: Docker setup and the `start`/`stop`/`test` scripts.
 - `data/`: SQLite database, created on first run
 
 ## Roadmap

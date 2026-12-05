@@ -15,16 +15,13 @@ let form;
 async function setup(routes = {}) {
   resetPage();
   server = mockApi(lookups({ "GET /transactions": TRANSACTIONS, "POST /transactions": { id: 9 }, ...routes }));
-  const stateModule = await load("state");
-  state = stateModule.state;
+  ({ state } = await load("core/state"));
   state.month = "2026-03";
   state.tab = "transactions";
-  const transactions = await load("transactions");
-  const navigation = await load("navigation");
-  navigation.registerTabs({ transactions: transactions.renderTransactions });
-  transactions.initTransactions();
-  await stateModule.loadLookups();
-  await transactions.renderTransactions();
+  const page = await load("transactions/page");
+  (await load("core/navigation")).registerPages({ transactions: page });
+  page.init();
+  await page.render();
   form = $("#transaction-form").elements;
 }
 
@@ -96,7 +93,15 @@ describe("new transaction", () => {
   });
 
   it("only lists active accounts", async () => {
+    await click("#new-transaction");
     expect([...form.account_id.options].map((o) => o.value)).toEqual(["1", "3"]);
+  });
+
+  it("closes without saving from the cancel button", async () => {
+    await click("#new-transaction");
+    await click("#transaction-form .cancel");
+    expect($("#transaction-modal").open).toBe(false);
+    expect(server.requests("POST", "/transactions")).toHaveLength(0);
   });
 
   it("saves amounts in cents and refreshes the list", async () => {
@@ -171,6 +176,14 @@ describe("existing transaction", () => {
     expect(server.requests("DELETE", "/transactions/5")).toHaveLength(1);
     expect($("#transaction-modal").open).toBe(false);
     expect(toastText()).toBe("Lançamento excluído");
+  });
+
+  it("keeps an inactive account selectable when editing its entries", async () => {
+    await setup({ "GET /transactions": [{ ...TRANSACTIONS[0], id: 7, account_id: 2, account_name: "Old card" }] });
+    await click('#transactions-table tr[data-id="7"]');
+
+    expect([...form.account_id.options].map((o) => o.value)).toEqual(["1", "2", "3"]);
+    expect(form.account_id.value).toBe("2");
   });
 
   it("ignores clicks outside rows", async () => {

@@ -7,9 +7,9 @@ let form;
 async function setup(routes = {}) {
   resetPage();
   server = mockApi(lookups(routes));
-  const categories = await load("categories");
-  categories.initCategories();
-  await categories.renderCategories();
+  const page = await load("categories/page");
+  page.init();
+  await page.render();
   form = $("#category-form").elements;
 }
 

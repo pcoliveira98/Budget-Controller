@@ -25,9 +25,9 @@ async function render(summary = SUMMARY) {
 const chartOfType = (type) => Chart.mock.instances.find((c) => c.config.type === type);
 
 beforeEach(async () => {
-  const { state } = await load("state");
+  const { state } = await load("core/state");
   state.month = "2026-03";
-  ({ renderDashboard } = await load("dashboard"));
+  ({ render: renderDashboard } = await load("dashboard/page"));
 });
 
 describe("dashboard", () => {

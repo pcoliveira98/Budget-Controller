@@ -47,7 +47,7 @@ class TestPreview:
     def test_invalid_base64_is_rejected(self, client, bank):
         body = {"account_id": bank, "filename": "x.ofx", "content": "not base64!"}
         response = client.post("/api/import/preview", json=body)
-        assert response.status_code == 400
+        assert response.status_code == 422
 
     def test_parse_errors_return_their_message(self, bank, preview):
         response = preview(bank, "", filename="empty.csv")

@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { $, click, load } from "./helpers.js";
 
+const TABS = ["dashboard", "transactions", "accounts", "categories", "import", "rules"];
+
 let state;
-let renderers;
+let pages;
 
 beforeEach(async () => {
-  ({ state } = await load("state"));
-  const navigation = await load("navigation");
-  renderers = Object.fromEntries(["dashboard", "transactions", "accounts", "categories", "import", "rules"].map((t) => [t, vi.fn()]));
-  navigation.registerTabs(renderers);
+  ({ state } = await load("core/state"));
+  const navigation = await load("core/navigation");
+  pages = Object.fromEntries(TABS.map((tab) => [tab, { render: vi.fn() }]));
+  navigation.registerPages(pages);
   navigation.initNavigation();
 });
 
@@ -20,7 +22,7 @@ describe("tabs", () => {
     expect(visible).toEqual(["tab-accounts"]);
     expect($('nav button[data-tab="accounts"]').classList.contains("active")).toBe(true);
     expect($('nav button[data-tab="dashboard"]').classList.contains("active")).toBe(false);
-    expect(renderers.accounts).toHaveBeenCalledOnce();
+    expect(pages.accounts.render).toHaveBeenCalledOnce();
   });
 
   it("shows the month picker only on tabs filtered by month", async () => {
@@ -43,12 +45,6 @@ describe("month picker", () => {
     await click("#month-next");
     await click("#month-next");
     expect(state.month).toBe("2026-02");
-    expect(renderers.dashboard).toHaveBeenCalledTimes(3);
+    expect(pages.dashboard.render).toHaveBeenCalledTimes(3);
   });
-});
-
-it("closes a dialog from its cancel button", async () => {
-  $("#account-modal").showModal();
-  await click("#account-modal .cancel");
-  expect($("#account-modal").open).toBe(false);
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  addMonths, centsToInput, escapeHtml, formatDate, formatMoney, monthLabel, option, toCents, today,
-} from "../js/format.js";
+  addMonths, centsToInput, escapeHtml, formatDate, formatMoney, monthLabel, toCents, today,
+} from "../js/core/format.js";
 
 describe("toCents", () => {
   it.each([
@@ -36,7 +36,6 @@ describe("formatting", () => {
   it("escapes HTML so descriptions from bank files cannot inject markup", () => {
     expect(escapeHtml(`<img src=x onerror="alert('x')">&`)).toBe("&lt;img src=x onerror=&quot;alert(&#39;x&#39;)&quot;&gt;&amp;");
     expect(escapeHtml(undefined)).toBe("");
-    expect(option(1, "<b>")).toBe('<option value="1">&lt;b&gt;</option>');
   });
 
   it("shows ISO dates in Brazilian order", () => {

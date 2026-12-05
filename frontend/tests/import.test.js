@@ -19,14 +19,14 @@ const CSV_PREVIEW = {
 };
 
 let server;
-let importModule;
+let importPage;
 
 async function setup(routes = {}) {
   resetPage();
   server = mockApi(lookups({ "POST /import/preview": OFX_PREVIEW, "POST /import/commit": { inserted: 1, ignored: 0 }, ...routes }));
-  importModule = await load("import");
-  importModule.initImport();
-  await importModule.renderImport();
+  importPage = await load("import/page");
+  importPage.init();
+  await importPage.render();
 }
 
 async function chooseFile(text = "<OFX>fake</OFX>", name = "statement.ofx") {
@@ -46,7 +46,7 @@ describe("account selection", () => {
   it("offers only active accounts and keeps the choice when re-rendered", async () => {
     expect([...$("#import-account").options].map((o) => o.value)).toEqual(["1", "3"]);
     $("#import-account").value = "3";
-    await importModule.renderImport();
+    await importPage.render();
     expect($("#import-account").value).toBe("3");
   });
 

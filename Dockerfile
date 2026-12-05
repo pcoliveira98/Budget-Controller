@@ -28,7 +28,8 @@ CMD ["npm", "test"]
 
 FROM python-base AS app
 
-COPY backend/*.py ./backend/
+COPY backend ./backend
+RUN rm -rf backend/tests backend/pyproject.toml backend/requirements-dev.txt
 COPY frontend/index.html frontend/style.css ./frontend/
 COPY frontend/js ./frontend/js
 EXPOSE 8000
