@@ -10,10 +10,12 @@ Requires Docker Desktop, no local Python needed.
 
 The container restarts with Docker Desktop until stopped. Run `start.bat` again after code changes to rebuild.
 
-On first run the app creates default categories and a single "Carteira" account. Add your own banks, cards and investment accounts in the Contas tab.
+Add your own banks, cards and investment accounts in the Contas tab.
 
 ## Accounts and sessions
 Create an account on the sign-in screen. Passwords are hashed with Argon2id.
+
+Each user only sees and changes their own accounts, categories, entries and rules. New users start with the default categories and a "Carteira" account. The first account created on a database from before sign-in existed takes over its data.
 
 - The access token (JWT, 5 minutes) is kept only in the page memory and sent as `Authorization: Bearer`.
 - The refresh token (30 days) is an `HttpOnly`, `SameSite=Strict` cookie limited to `/api/auth`. Only its SHA-256 hash is stored.
@@ -64,6 +66,6 @@ Business rules live in the backend. The frontend only renders data and handles u
 ## Roadmap
 - [x] Phase 1: accounts, categories, transactions and dashboard
 - [ ] Phase 2: statement import (OFX/CSV) and categorization rules done; recurring entries pending
-- [ ] Phase 3: authentication. Sign-in with sessions done; per-user data isolation and Google sign-in pending
+- [ ] Phase 3: authentication. Sign-in, sessions and per-user data done; Google sign-in pending
 - [ ] Phase 4: budgets, subscription detection, alerts, savings goals
 - [ ] Phase 5: automatic backup, export, installments, sharing

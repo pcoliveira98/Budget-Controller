@@ -8,8 +8,10 @@ SELECT_WITH_NAMES = """
     FROM transactions t JOIN accounts a ON a.id = t.account_id
     LEFT JOIN categories c ON c.id = t.category_id"""
 
+FIELDS = ":date, :amount, :type, :description, :account_id, :category_id"
 
-def search(conn: sqlite3.Connection, month: Optional[str] = None, account_id: Optional[int] = None,
+
+def search(conn: sqlite3.Connection, user_id: int, month: Optional[str] = None, account_id: Optional[int] = None,
            category_id: Optional[int] = None, text: Optional[str] = None) -> list[dict]:
     filters = [
         ("substr(t.date, 1, 7) = ?", month),
@@ -18,32 +20,33 @@ def search(conn: sqlite3.Connection, month: Optional[str] = None, account_id: Op
         ("t.description LIKE ?", f"%{text}%" if text else None),
     ]
     active = [(clause, value) for clause, value in filters if value]
-    where = " AND ".join(clause for clause, _ in active) or "1 = 1"
+    where = " AND ".join(["t.user_id = ?", *(clause for clause, _ in active)])
     return fetch_all(conn, f"{SELECT_WITH_NAMES} WHERE {where} ORDER BY t.date DESC, t.id DESC",
-                     [value for _, value in active])
+                     [user_id, *(value for _, value in active)])
 
 
-def create(conn: sqlite3.Connection, transaction: dict) -> int:
-    return conn.execute("""INSERT INTO transactions (date, amount, type, description, account_id, category_id)
-                           VALUES (:date, :amount, :type, :description, :account_id, :category_id)""",
-                        transaction).lastrowid
+def create(conn: sqlite3.Connection, user_id: int, transaction: dict) -> int:
+    return conn.execute(f"""INSERT INTO transactions (date, amount, type, description, account_id, category_id, user_id)
+                            VALUES ({FIELDS}, :user_id)""", {**transaction, "user_id": user_id}).lastrowid
 
 
-def update(conn: sqlite3.Connection, transaction_id: int, transaction: dict) -> bool:
+def update(conn: sqlite3.Connection, user_id: int, transaction_id: int, transaction: dict) -> bool:
     return conn.execute("""UPDATE transactions SET date = :date, amount = :amount, type = :type,
                            description = :description, account_id = :account_id, category_id = :category_id
-                           WHERE id = :id""", {**transaction, "id": transaction_id}).rowcount > 0
+                           WHERE id = :id AND user_id = :user_id""",
+                        {**transaction, "id": transaction_id, "user_id": user_id}).rowcount > 0
 
 
-def delete(conn: sqlite3.Connection, transaction_id: int) -> None:
-    conn.execute("DELETE FROM transactions WHERE id = ?", (transaction_id,))
+def delete(conn: sqlite3.Connection, user_id: int, transaction_id: int) -> bool:
+    sql = "DELETE FROM transactions WHERE id = ? AND user_id = ?"
+    return conn.execute(sql, (transaction_id, user_id)).rowcount > 0
 
 
-def insert_imported(conn: sqlite3.Connection, account_id: int, entry: dict) -> bool:
-    return conn.execute("""INSERT OR IGNORE INTO transactions
-                           (date, amount, type, description, account_id, category_id, external_id)
-                           VALUES (:date, :amount, :type, :description, :account_id, :category_id, :external_id)""",
-                        {**entry, "account_id": account_id}).rowcount > 0
+def insert_imported(conn: sqlite3.Connection, user_id: int, account_id: int, entry: dict) -> bool:
+    return conn.execute(f"""INSERT OR IGNORE INTO transactions
+                            (date, amount, type, description, account_id, category_id, external_id, user_id)
+                            VALUES ({FIELDS}, :external_id, :user_id)""",
+                        {**entry, "account_id": account_id, "user_id": user_id}).rowcount > 0
 
 
 def imported_ids(conn: sqlite3.Connection, account_id: int) -> set[str]:
@@ -58,8 +61,9 @@ def manual_keys(conn: sqlite3.Connection, account_id: int) -> set[tuple]:
     return {tuple(row) for row in rows}
 
 
-def uncategorized(conn: sqlite3.Connection) -> list[dict]:
-    return fetch_all(conn, "SELECT id, description, type FROM transactions WHERE category_id IS NULL")
+def uncategorized(conn: sqlite3.Connection, user_id: int) -> list[dict]:
+    sql = "SELECT id, description, type FROM transactions WHERE user_id = ? AND category_id IS NULL"
+    return fetch_all(conn, sql, (user_id,))
 
 
 def set_categories(conn: sqlite3.Connection, categories_by_id: dict[int, int]) -> None:

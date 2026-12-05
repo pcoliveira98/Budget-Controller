@@ -3,19 +3,22 @@ import sqlite3
 from ..errors import NotFoundError
 from ..repositories import categories as repository
 
-
-def list_categories(conn: sqlite3.Connection) -> list[dict]:
-    return repository.list_all(conn)
+NOT_FOUND = "Categoria não encontrada"
 
 
-def create_category(conn: sqlite3.Connection, category: dict) -> int:
-    return repository.create(conn, category)
+def list_categories(conn: sqlite3.Connection, user_id: int) -> list[dict]:
+    return repository.list_all(conn, user_id)
 
 
-def update_category(conn: sqlite3.Connection, category_id: int, category: dict) -> None:
-    if not repository.update(conn, category_id, category):
-        raise NotFoundError("Categoria não encontrada")
+def create_category(conn: sqlite3.Connection, user_id: int, category: dict) -> int:
+    return repository.create(conn, user_id, category)
 
 
-def delete_category(conn: sqlite3.Connection, category_id: int) -> None:
-    repository.delete(conn, category_id)
+def update_category(conn: sqlite3.Connection, user_id: int, category_id: int, category: dict) -> None:
+    if not repository.update(conn, user_id, category_id, category):
+        raise NotFoundError(NOT_FOUND)
+
+
+def delete_category(conn: sqlite3.Connection, user_id: int, category_id: int) -> None:
+    if not repository.delete(conn, user_id, category_id):
+        raise NotFoundError(NOT_FOUND)

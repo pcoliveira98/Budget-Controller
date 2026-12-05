@@ -15,3 +15,6 @@ OK = {"ok": True}
 
 def current_user(conn: Connection, credentials: Bearer) -> dict:
     return auth.authenticate(conn, credentials.credentials if credentials else None)
+
+
+CurrentUser = Annotated[dict, Depends(current_user)]

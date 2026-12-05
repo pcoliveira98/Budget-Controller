@@ -67,11 +67,23 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
 );
 """
 
+# user_id is added as a column so older databases migrate in place. Rows without an owner are
+# invisible to everyone until claimed (see ownership.py).
+OWNER = "INTEGER REFERENCES users(id) ON DELETE CASCADE"
 NEW_COLUMNS = [
     ("transactions", "external_id", "TEXT"),
+    ("accounts", "user_id", OWNER),
+    ("categories", "user_id", OWNER),
+    ("transactions", "user_id", OWNER),
+    ("rules", "user_id", OWNER),
 ]
 
 INDEXES = """
+CREATE INDEX IF NOT EXISTS idx_accounts_user ON accounts(user_id);
+CREATE INDEX IF NOT EXISTS idx_categories_user ON categories(user_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_user_date ON transactions(user_id, date);
+CREATE INDEX IF NOT EXISTS idx_rules_user ON rules(user_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_external
     ON transactions(account_id, external_id) WHERE external_id IS NOT NULL;
 """

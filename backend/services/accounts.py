@@ -2,22 +2,24 @@ import sqlite3
 
 from ..errors import ConflictError, NotFoundError
 from ..repositories import accounts as repository
+from .references import require_account
 
 
-def list_accounts(conn: sqlite3.Connection) -> list[dict]:
-    return repository.list_with_balance(conn)
+def list_accounts(conn: sqlite3.Connection, user_id: int) -> list[dict]:
+    return repository.list_with_balance(conn, user_id)
 
 
-def create_account(conn: sqlite3.Connection, account: dict) -> int:
-    return repository.create(conn, account)
+def create_account(conn: sqlite3.Connection, user_id: int, account: dict) -> int:
+    return repository.create(conn, user_id, account)
 
 
-def update_account(conn: sqlite3.Connection, account_id: int, account: dict) -> None:
-    if not repository.update(conn, account_id, account):
+def update_account(conn: sqlite3.Connection, user_id: int, account_id: int, account: dict) -> None:
+    if not repository.update(conn, user_id, account_id, account):
         raise NotFoundError("Conta não encontrada")
 
 
-def delete_account(conn: sqlite3.Connection, account_id: int) -> None:
+def delete_account(conn: sqlite3.Connection, user_id: int, account_id: int) -> None:
+    require_account(conn, user_id, account_id)
     if repository.has_transactions(conn, account_id):
         raise ConflictError("Conta possui lançamentos. Desative-a em vez de excluir.")
-    repository.delete(conn, account_id)
+    repository.delete(conn, user_id, account_id)

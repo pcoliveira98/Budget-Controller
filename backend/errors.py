@@ -20,3 +20,7 @@ class UnauthorizedError(DomainError):
 
 class TooManyRequestsError(DomainError):
     pass
+
+
+class InvalidReferenceError(DomainError):
+    pass

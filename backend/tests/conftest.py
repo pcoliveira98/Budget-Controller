@@ -71,3 +71,12 @@ def preview(client):
             "account_id": account_id, "filename": filename, "content": content, "mapping": mapping,
         })
     return send
+
+
+@pytest.fixture
+def other_client(client):
+    """A second signed-in user sharing the same database as `client`."""
+    with TestClient(app, base_url="https://testserver") as other:
+        response = other.post("/api/auth/register", json={"email": "other@example.com", "password": "other-password"})
+        other.headers["Authorization"] = f"Bearer {response.json()['access_token']}"
+        yield other

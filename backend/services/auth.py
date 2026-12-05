@@ -1,6 +1,8 @@
 import sqlite3
 from dataclasses import dataclass
 
+from ..database.ownership import claim_unowned
+from ..database.seed import seed_user
 from ..errors import ConflictError, TooManyRequestsError, UnauthorizedError
 from ..repositories import sessions, users
 from ..security import clock
@@ -25,6 +27,7 @@ def register(conn: sqlite3.Connection, email: str, password: str) -> SignedIn:
     if users.get_by_email(conn, email):
         raise ConflictError("E-mail já cadastrado.")
     user_id = users.create(conn, email, hash_password(password))
+    _prepare_data(conn, user_id)
     return _start_session(conn, {"id": user_id, "email": email})
 
 
@@ -63,6 +66,13 @@ def authenticate(conn: sqlite3.Connection, access_token: str | None) -> dict:
     if not claims or not sessions.is_active(conn, claims["sid"], int(claims["sub"])):
         raise UnauthorizedError(SESSION_EXPIRED)
     return users.get(conn, int(claims["sub"]))
+
+
+def _prepare_data(conn: sqlite3.Connection, user_id: int) -> None:
+    """The first user takes over data created before sign-in existed; everyone else starts from defaults."""
+    is_first = users.count(conn) == 1
+    if not (is_first and claim_unowned(conn, user_id)):
+        seed_user(conn, user_id)
 
 
 def _start_session(conn: sqlite3.Connection, user: dict) -> SignedIn:

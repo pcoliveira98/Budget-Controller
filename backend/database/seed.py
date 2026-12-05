@@ -24,12 +24,8 @@ DEFAULT_ACCOUNTS = [
 ]
 
 
-def is_empty(conn: sqlite3.Connection, table: str) -> bool:
-    return conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0
-
-
-def seed_defaults(conn: sqlite3.Connection) -> None:
-    if is_empty(conn, "categories"):
-        conn.executemany("INSERT INTO categories (name, type, color) VALUES (?,?,?)", DEFAULT_CATEGORIES)
-    if is_empty(conn, "accounts"):
-        conn.executemany("INSERT INTO accounts (name, type, color) VALUES (?,?,?)", DEFAULT_ACCOUNTS)
+def seed_user(conn: sqlite3.Connection, user_id: int) -> None:
+    conn.executemany("INSERT INTO categories (user_id, name, type, color) VALUES (?, ?, ?, ?)",
+                     [(user_id, *category) for category in DEFAULT_CATEGORIES])
+    conn.executemany("INSERT INTO accounts (user_id, name, type, color) VALUES (?, ?, ?, ?)",
+                     [(user_id, *account) for account in DEFAULT_ACCOUNTS])
