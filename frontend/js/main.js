@@ -10,6 +10,7 @@ import { currentUser, logout, refreshSession } from "./core/session.js";
 import { loadLookups } from "./core/state.js";
 import * as dashboard from "./dashboard/page.js";
 import * as importPage from "./import/page.js";
+import { initProfile } from "./profile/dialog.js";
 import * as rules from "./rules/page.js";
 import * as transactions from "./transactions/page.js";
 
@@ -30,6 +31,7 @@ async function leave() {
 registerPages(pages);
 initNavigation();
 Object.values(pages).forEach((page) => page.init?.());
+initProfile();
 initLoginScreen(enter);
 setUnauthorizedHandler(showLogin);
 $("#logout").onclick = leave;

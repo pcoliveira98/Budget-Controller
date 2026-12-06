@@ -27,6 +27,10 @@ Each user only sees and changes their own accounts, categories, entries and rule
 - Twenty failed sign-ins from one IP, on any e-mails, lock that IP for 15 minutes. Signing in does not reset this count.
 - Each IP can try to create at most five accounts per hour.
 
+Click your e-mail at the top to open "Meus dados":
+- Download a JSON copy of everything you own: accounts, categories, entries, rules and CSV column mappings. Amounts are in cents.
+- Delete your account. It asks for your password (with the same failure limits as sign-in), erases all your data and ends every session. If it was the only account and `ALLOWED_EMAILS` is empty, the next person to sign up becomes the first account.
+
 Settings (environment variables):
 - `JWT_SECRET`: signing key. When unset, a random one is created in `data/jwt-secret`.
 - `ALLOWED_EMAILS`: comma-separated e-mails that may sign up, or `*` for anyone. Empty means only the first account. For the local app, put it in a `.env` file next to `docker-compose.yml` (for example `ALLOWED_EMAILS=you@example.com,friend@example.com`). `.env` is ignored by Git, so the e-mails stay out of the repository.
@@ -72,6 +76,7 @@ Business rules live in the backend. The frontend only renders data and handles u
 - **`frontend/`**: `index.html`, `style.css`, Node test tooling and `tests/`
   - `js/core/`: API client, session (tokens and refresh), DOM helpers, formatting, shared state, navigation and toast.
   - `js/auth/`: sign-in screen and switching between it and the app.
+  - `js/profile/`: the "Meus dados" dialog (data export and account deletion).
   - `js/components/`: reusable UI pieces, such as select options, category tag, amount cell, charts and the create/edit/delete dialog.
   - `js/<feature>/`: one folder per tab (`dashboard`, `transactions`, `accounts`, `categories`, `import`, `rules`), with a `page.js` and its parts.
   - `vendor/`: third-party files served as is (Chart.js 4.4.1 and its MIT license).
@@ -83,4 +88,4 @@ Business rules live in the backend. The frontend only renders data and handles u
 - [ ] Phase 2: statement import (OFX/CSV) and categorization rules done; recurring entries pending
 - [ ] Phase 3: authentication. Sign-in, sessions and per-user data done; Google sign-in pending
 - [ ] Phase 4: budgets, subscription detection, alerts, savings goals
-- [ ] Phase 5: automatic backup, export, installments, sharing
+- [ ] Phase 5: automatic backup, spreadsheet export, installments, sharing

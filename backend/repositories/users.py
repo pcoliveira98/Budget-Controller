@@ -17,3 +17,10 @@ def create(conn: sqlite3.Connection, email: str, password_hash: str) -> int:
 
 def count(conn: sqlite3.Connection) -> int:
     return conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+
+
+def delete(conn: sqlite3.Connection, user_id: int) -> None:
+    """ON DELETE CASCADE removes everything else the user owns. Transactions go first because they block
+    deleting their account, so the result does not depend on the order SQLite runs the cascades in."""
+    conn.execute("DELETE FROM transactions WHERE user_id = ?", (user_id,))
+    conn.execute("DELETE FROM users WHERE id = ?", (user_id,))

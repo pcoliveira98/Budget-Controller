@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from . import database
 from .errors import (ConflictError, DomainError, ForbiddenError, InvalidInputError, InvalidReferenceError,
                      NotFoundError, TooManyRequestsError, UnauthorizedError)
-from .routers import accounts, auth, categories, imports, rules, summary, transactions
+from .routers import accounts, auth, categories, imports, rules, summary, transactions, user
 from .routers.dependencies import current_user
 from .security.body_limit import BodyLimit
 from .settings import COOKIE_SECURE
@@ -31,7 +31,7 @@ app.add_middleware(BodyLimit, max_bytes=MAX_BODY_BYTES)
 database.init()
 
 app.include_router(auth.router)
-for module in (accounts, categories, transactions, rules, imports, summary):
+for module in (accounts, categories, transactions, rules, imports, summary, user):
     app.include_router(module.router, dependencies=[Depends(current_user)])
 
 
