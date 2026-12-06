@@ -10,14 +10,17 @@ import { currentUser, logout, refreshSession } from "./core/session.js";
 import { loadLookups } from "./core/state.js";
 import * as dashboard from "./dashboard/page.js";
 import * as importPage from "./import/page.js";
+import { toast } from "./core/toast.js";
 import { initProfile } from "./profile/dialog.js";
+import * as recurring from "./recurring/page.js";
 import * as rules from "./rules/page.js";
 import * as transactions from "./transactions/page.js";
 
-const pages = { dashboard, transactions, accounts, categories, import: importPage, rules };
+const pages = { dashboard, transactions, recurring, accounts, categories, import: importPage, rules };
 
 async function enter() {
   showApp(currentUser());
+  await recurring.generateDue().catch((err) => toast(err.message));
   await loadLookups();
   await refresh();
 }

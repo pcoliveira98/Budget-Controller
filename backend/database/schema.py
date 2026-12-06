@@ -42,6 +42,21 @@ CREATE TABLE IF NOT EXISTS import_profiles (
     mapping TEXT NOT NULL
 );
 
+-- generated_until: every occurrence up to this date was already created, so deleted entries do not come back.
+CREATE TABLE IF NOT EXISTS recurring (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    description TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('income','expense')),
+    account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    frequency TEXT NOT NULL CHECK (frequency IN ('weekly','monthly','yearly')),
+    start_date TEXT NOT NULL,
+    end_date TEXT,
+    generated_until TEXT
+);
+
 -- password_hash is NULL for users that only sign in with an external provider.
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -76,6 +91,7 @@ NEW_COLUMNS = [
     ("categories", "user_id", OWNER),
     ("transactions", "user_id", OWNER),
     ("rules", "user_id", OWNER),
+    ("transactions", "recurring_id", "INTEGER REFERENCES recurring(id) ON DELETE SET NULL"),
 ]
 
 INDEXES = """
@@ -84,8 +100,11 @@ CREATE INDEX IF NOT EXISTS idx_categories_user ON categories(user_id);
 CREATE INDEX IF NOT EXISTS idx_transactions_user_date ON transactions(user_id, date);
 CREATE INDEX IF NOT EXISTS idx_rules_user ON rules(user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_recurring_user ON recurring(user_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_external
     ON transactions(account_id, external_id) WHERE external_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_recurring
+    ON transactions(recurring_id, date) WHERE recurring_id IS NOT NULL;
 """
 
 

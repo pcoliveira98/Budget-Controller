@@ -118,6 +118,38 @@ describe("preview", () => {
   });
 });
 
+describe("recurring entries", () => {
+  const BILL = { date: "2026-03-12", amount: 183050, type: "expense", description: "PAGTO FATURA", external_id: "ofx:9",
+                 category_id: 10, duplicate: false, possible_duplicate: false,
+                 replaces: { id: 42, date: "2026-03-10", description: "<b>Card</b>", amount: 150000 } };
+
+  beforeEach(async () => {
+    await setup({ "POST /import/preview": { ...OFX_PREVIEW, entries: [BILL] },
+                  "POST /import/commit": { inserted: 0, updated: 1, ignored: 0 } });
+    await chooseFile();
+  });
+
+  it("shows which recurring entry a line will update, checked by default", () => {
+    const label = rows()[0].querySelector(".replace");
+    expect(label.textContent.replace(/\s+/g, " ").trim()).toBe("Atualiza “<b>Card</b>” de 10/03");
+    expect(label.title).toMatch(/^Previsto: R\$\s1\.500,00\./);
+    expect(rows()[0].querySelector(".import-replace").checked).toBe(true);
+    expect(checked()).toEqual([true]);
+  });
+
+  it("sends the recurring entry to update and reports it", async () => {
+    await click("#import-commit");
+    expect(server.requests("POST", "/import/commit")[0].body.entries[0].replaces_id).toBe(42);
+    expect(toastText()).toBe("0 lançamentos importados · 1 recorrentes atualizados");
+  });
+
+  it("imports the line as a new entry when unchecked", async () => {
+    rows()[0].querySelector(".import-replace").checked = false;
+    await click("#import-commit");
+    expect(server.requests("POST", "/import/commit")[0].body.entries[0]).not.toHaveProperty("replaces_id");
+  });
+});
+
 describe("import results", () => {
   it("reports entries ignored by the server", async () => {
     await setup({ "POST /import/commit": { inserted: 0, ignored: 1 } });

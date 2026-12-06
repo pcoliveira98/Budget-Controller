@@ -9,7 +9,7 @@ from backend.services.auth import TOO_MANY_ATTEMPTS, WRONG_PASSWORD
 
 OWNER = {"email": "owner@example.com", "password": "owner-password"}
 MAPPING = {"date_column": 0, "description_column": 1, "amount_column": 2}
-TABLES_WITH_OWNER = ("accounts", "categories", "transactions", "rules", "sessions")
+TABLES_WITH_OWNER = ("accounts", "categories", "transactions", "rules", "recurring", "sessions")
 
 
 def create(client, path, body):
@@ -26,9 +26,13 @@ def fill(client, name):
         "account_id": account, "category_id": category, "amount": 1999, "type": "expense",
         "date": "2026-03-10", "description": f"{name} lunch"})
     rule = create(client, "/api/rules", {"pattern": f"{name} lunch", "category_id": category})
+    recurring = create(client, "/api/recurring", {
+        "account_id": account, "category_id": category, "amount": 5000, "type": "expense",
+        "description": f"{name} gym", "frequency": "monthly", "start_date": "2099-01-01"})
     assert client.post("/api/import/commit", json={"account_id": account, "entries": [],
                                                    "mapping": MAPPING}).status_code == 200
-    return {"account": account, "category": category, "transaction": transaction, "rule": rule}
+    return {"account": account, "category": category, "transaction": transaction, "rule": rule,
+            "recurring": recurring}
 
 
 def delete_account(client, password=OWNER["password"]):
@@ -79,6 +83,10 @@ class TestExport:
         assert transaction["category_id"] == mine["category"]
         assert data["rules"] == [{"id": mine["rule"], "pattern": "Mine lunch", "category_id": mine["category"]}]
         assert data["import_profiles"] == [{"account_id": mine["account"], "mapping": MAPPING}]
+        assert data["recurring"] == [{"id": mine["recurring"], "description": "Mine gym", "amount": 5000,
+                                      "type": "expense", "account_id": mine["account"],
+                                      "category_id": mine["category"], "frequency": "monthly",
+                                      "start_date": "2099-01-01", "end_date": None}]
 
     def test_leaves_out_other_users_and_secrets(self, client, mine, theirs):
         exported = client.get("/api/user/export").text

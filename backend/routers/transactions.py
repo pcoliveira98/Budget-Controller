@@ -4,13 +4,14 @@ from fastapi import APIRouter
 
 from ..schemas import TransactionIn
 from ..services import transactions as service
-from .dependencies import OK, Connection, CurrentUser
+from .dependencies import OK, Connection, CurrentUser, Month
 
 router = APIRouter(prefix="/api/transactions")
 
 
 @router.get("")
-def search_transactions(conn: Connection, user: CurrentUser, month: Optional[str] = None,
+def search_transactions(conn: Connection, user: CurrentUser,
+                        month: Month = None,
                         account_id: Optional[int] = None, category_id: Optional[int] = None,
                         search: Optional[str] = None):
     return service.search_transactions(conn, user["id"], month, account_id, category_id, search)

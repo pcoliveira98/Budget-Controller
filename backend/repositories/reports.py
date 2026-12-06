@@ -12,8 +12,7 @@ def month_totals(conn: sqlite3.Connection, user_id: int, month: str) -> dict:
 
 def expenses_by_category(conn: sqlite3.Connection, user_id: int, month: str) -> list[dict]:
     return fetch_all(conn, """
-        SELECT COALESCE(c.name, 'Sem categoria') AS name, COALESCE(c.color, '#a1a1aa') AS color,
-               SUM(t.amount) AS total
+        SELECT c.id AS category_id, c.name, c.color, SUM(t.amount) AS total
         FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
         WHERE t.user_id = ? AND t.type = 'expense' AND substr(t.date, 1, 7) = ?
         GROUP BY c.id ORDER BY total DESC""", (user_id, month))

@@ -82,14 +82,12 @@ def test_search_matches_payloads_only_as_text(client, make_account, other_client
 
 
 @pytest.mark.parametrize("payload", PAYLOADS)
-def test_month_filters_treat_payloads_as_a_month_that_has_no_data(client, make_account, other_client, bystander,
-                                                                  payload):
+def test_month_filters_reject_payloads(client, make_account, other_client, bystander, payload):
     created(client.post("/api/transactions", json=entry(make_account(), "Mine")))
     month = f"{MONTH}{payload}"
 
-    assert client.get("/api/transactions", params={"month": month}).json() == []
-    summary = client.get("/api/summary", params={"month": month}).json()
-    assert (summary["income"], summary["expenses"], summary["by_category"], summary["top_expenses"]) == (0, 0, [], [])
+    assert client.get("/api/transactions", params={"month": month}).status_code == 422
+    assert client.get("/api/summary", params={"month": month}).status_code == 422
     assert_untouched(other_client, bystander)
 
 
@@ -119,8 +117,8 @@ def test_imported_entries_store_payloads_verbatim(client, make_account, other_cl
                 "external_id": payload}
     body = {"account_id": account, "entries": [imported], "mapping": {"note": payload}}
 
-    assert client.post("/api/import/commit", json=body).json() == {"inserted": 1, "ignored": 0}
-    assert client.post("/api/import/commit", json=body).json() == {"inserted": 0, "ignored": 1}
+    assert client.post("/api/import/commit", json=body).json() == {"inserted": 1, "updated": 0, "ignored": 0}
+    assert client.post("/api/import/commit", json=body).json() == {"inserted": 0, "updated": 0, "ignored": 1}
 
     assert [t["description"] for t in client.get("/api/transactions").json()] == [payload]
     assert client.get(f"/api/import/profile/{account}").json() == {"mapping": {"note": payload}}
