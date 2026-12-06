@@ -25,6 +25,7 @@
     <nav>
       <button data-tab="dashboard" class="active">Dashboard</button>
       <button data-tab="transactions">Lançamentos</button>
+      <button data-tab="recurring">Recorrentes</button>
       <button data-tab="accounts">Contas</button>
       <button data-tab="categories">Categorias</button>
       <button data-tab="import">Importar</button>
@@ -85,6 +86,18 @@
           <tbody id="transactions-table"></tbody>
         </table>
         <p id="empty-transactions" class="empty" hidden>Nenhum lançamento neste mês. Clique em “+ Novo lançamento”.</p>
+      </div>
+    </section>
+
+    <section id="tab-recurring" class="tab" hidden>
+      <div class="toolbar"><button class="primary" id="new-recurring">+ Nova recorrência</button></div>
+      <div class="panel table-wrap">
+        <p class="hint">Aluguel, assinaturas, salário… Os lançamentos são criados sozinhos na data, até hoje.</p>
+        <table>
+          <thead><tr><th>Descrição</th><th>Frequência</th><th>Próximo</th><th>Categoria</th><th>Conta</th><th class="right">Valor</th></tr></thead>
+          <tbody id="recurring-table"></tbody>
+        </table>
+        <p id="empty-recurring" class="empty" hidden>Nenhuma recorrência. Clique em “+ Nova recorrência”.</p>
       </div>
     </section>
 
@@ -181,6 +194,36 @@
       <label>Conta<select name="account_id" required></select></label>
       <div class="actions">
         <button type="button" class="danger" id="transaction-delete" hidden>Excluir</button>
+        <span class="spacer"></span>
+        <button type="button" class="cancel">Cancelar</button>
+        <button type="submit" class="primary">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="recurring-modal">
+    <form id="recurring-form">
+      <h2 id="recurring-title">Nova recorrência</h2>
+      <div class="type-toggle">
+        <label><input type="radio" name="type" value="expense" checked> Despesa</label>
+        <label><input type="radio" name="type" value="income"> Receita</label>
+      </div>
+      <label>Valor (R$)<input name="amount" inputmode="decimal" placeholder="0,00" required autofocus></label>
+      <label>Descrição<input name="description" placeholder="Ex.: Aluguel" required maxlength="500"></label>
+      <label>Frequência
+        <select name="frequency">
+          <option value="monthly">Mensal</option>
+          <option value="weekly">Semanal</option>
+          <option value="yearly">Anual</option>
+        </select>
+      </label>
+      <label>Primeiro lançamento<input name="start_date" type="date" required></label>
+      <label>Último lançamento (opcional)<input name="end_date" type="date"></label>
+      <label>Categoria<select name="category_id"></select></label>
+      <label>Conta<select name="account_id" required></select></label>
+      <p class="hint" id="recurring-edit-hint" hidden>Alterações valem para os próximos lançamentos; os já criados ficam como estão.</p>
+      <div class="actions">
+        <button type="button" class="danger" id="recurring-delete" hidden>Excluir</button>
         <span class="spacer"></span>
         <button type="button" class="cancel">Cancelar</button>
         <button type="submit" class="primary">Salvar</button>

@@ -53,6 +53,15 @@ In the Importar tab, pick an account and an OFX or CSV file exported by your ban
 - Entries already imported are detected and skipped, so overlapping statements are safe.
 - Categories are suggested by the rules in the Regras tab (case- and accent-insensitive "description contains" match; the longest pattern wins).
 
+## Recurring entries
+In the Recorrentes tab, register entries that repeat, such as rent, subscriptions or salary. Each one is weekly, monthly or yearly, starts on a date and may have an end date.
+
+- When the app opens, it creates every entry due up to today, using the browser's date. A start date in the past fills in the months already gone.
+- Monthly and yearly entries keep the day of the first one. In shorter months they fall on the last day (the 31st becomes the 28th in February).
+- Created entries are normal entries marked with ↻ in Lançamentos. Editing or deleting one does not change the recurrence, and a deleted one is not created again.
+- Editing a recurrence changes only the entries still to come. Deleting it keeps the entries already created.
+- An account used by a recurrence cannot be deleted until the recurrence is.
+
 ## Backup
 Copy `data/finance.db`.
 
@@ -67,25 +76,25 @@ Business rules live in the backend. The frontend only renders data and handles u
 
 - **`backend/`**: FastAPI app, Python requirements, pytest config and `tests/`
   - `routers/`: HTTP only. They validate input with `schemas.py` and call a service.
-  - `services/`: business rules, such as account deletion, rule application, import preview and commit, and the monthly summary.
+  - `services/`: business rules, such as account deletion, rule application, import preview and commit, recurring entries and the monthly summary.
   - `repositories/`: SQL queries, one module per table or report.
   - `statements/`: pure OFX/CSV parsing (amounts, dates, encodings, column detection).
   - `security/`: password hashing, tokens, sign-in throttling, request size limit. `settings.py`: environment configuration.
-  - `categorization.py`: rule matching. `errors.py`: domain errors, mapped to HTTP status codes in `main.py`.
+  - `categorization.py`: rule matching. `recurrence.py`: dates of recurring entries. `errors.py`: domain errors, mapped to HTTP status codes in `main.py`.
   - `database/`: connection, schema/migrations and default data.
 - **`frontend/`**: `index.html`, `style.css`, Node test tooling and `tests/`
   - `js/core/`: API client, session (tokens and refresh), DOM helpers, formatting, shared state, navigation and toast.
   - `js/auth/`: sign-in screen and switching between it and the app.
   - `js/profile/`: the "Meus dados" dialog (data export and account deletion).
   - `js/components/`: reusable UI pieces, such as select options, category tag, amount cell, charts and the create/edit/delete dialog.
-  - `js/<feature>/`: one folder per tab (`dashboard`, `transactions`, `accounts`, `categories`, `import`, `rules`), with a `page.js` and its parts.
+  - `js/<feature>/`: one folder per tab (`dashboard`, `transactions`, `recurring`, `accounts`, `categories`, `import`, `rules`), with a `page.js` and its parts.
   - `vendor/`: third-party files served as is (Chart.js 4.4.1 and its MIT license).
 - **Root**: Docker setup and the `start`/`stop`/`test` scripts.
 - `data/`: SQLite database, created on first run
 
 ## Roadmap
 - [x] Phase 1: accounts, categories, transactions and dashboard
-- [ ] Phase 2: statement import (OFX/CSV) and categorization rules done; recurring entries pending
+- [x] Phase 2: statement import (OFX/CSV), categorization rules and recurring entries
 - [ ] Phase 3: authentication. Sign-in, sessions and per-user data done; Google sign-in pending
 - [ ] Phase 4: budgets, subscription detection, alerts, savings goals
 - [ ] Phase 5: automatic backup, spreadsheet export, installments, sharing

@@ -134,3 +134,4 @@ button.link { background: none; border: 0; color: var(--accent); cursor: pointer
 .user-menu .user-email:hover { text-decoration: underline; }
 .icon-button { margin-left: auto; background: none; border: 0; color: var(--muted); font-size: 1.2rem; cursor: pointer; padding: 0 6px; }
 .icon-button:hover { color: var(--neg); }
+.recurring-mark { color: var(--muted); margin-right: 6px; }

@@ -3,7 +3,7 @@ import { $, change, click, fail, load, lookups, mockApi, resetPage, settle, subm
 
 const TRANSACTIONS = [
   { id: 5, date: "2026-03-10", amount: 123456, type: "expense", description: "<b>Market</b>", account_id: 1,
-    account_name: "Main bank", category_id: 10, category_name: "Groceries", category_color: "#f00" },
+    account_name: "Main bank", category_id: 10, category_name: "Groceries", category_color: "#f00", recurring_id: 7 },
   { id: 6, date: "2026-03-05", amount: 500000, type: "income", description: "", account_id: 3,
     account_name: "Wallet", category_id: null, category_name: null, category_color: null },
 ];
@@ -39,6 +39,8 @@ describe("list", () => {
     expect(rows[1].querySelector(".right").textContent).toMatch(/^\+/);
     expect(rows[1].textContent).toContain("Sem categoria");
     expect($("#empty-transactions").hidden).toBe(true);
+    expect(rows[0].querySelector(".recurring-mark")).not.toBeNull();
+    expect(rows[1].querySelector(".recurring-mark")).toBeNull();
   });
 
   it("sends the selected filters to the API", async () => {

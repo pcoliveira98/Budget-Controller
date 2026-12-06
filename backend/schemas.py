@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated, Literal, Optional
 
-from pydantic import Base64Bytes, BaseModel, Field, StringConstraints
+from pydantic import Base64Bytes, BaseModel, Field, StringConstraints, model_validator
 
 from .statements.models import MAX_DESCRIPTION
 
@@ -39,6 +39,27 @@ class TransactionIn(BaseModel):
     description: Description = ""
     account_id: int
     category_id: Optional[int] = None
+
+
+class RecurringIn(BaseModel):
+    description: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_DESCRIPTION)]
+    amount: Amount
+    type: EntryType
+    account_id: int
+    category_id: Optional[int] = None
+    frequency: Literal["weekly", "monthly", "yearly"] = "monthly"
+    start_date: date
+    end_date: Optional[date] = None
+
+    @model_validator(mode="after")
+    def ends_after_it_starts(self):
+        if self.end_date and self.end_date < self.start_date:
+            raise ValueError("A data final deve ser depois do início.")
+        return self
+
+
+class GenerateIn(BaseModel):
+    today: date
 
 
 class RuleIn(BaseModel):

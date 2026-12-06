@@ -49,6 +49,13 @@ def insert_imported(conn: sqlite3.Connection, user_id: int, account_id: int, ent
                         {**entry, "account_id": account_id, "user_id": user_id}).rowcount > 0
 
 
+def insert_recurring(conn: sqlite3.Connection, user_id: int, recurring: dict, day: str) -> bool:
+    return conn.execute(f"""INSERT OR IGNORE INTO transactions
+                            (date, amount, type, description, account_id, category_id, recurring_id, user_id)
+                            VALUES ({FIELDS}, :recurring_id, :user_id)""",
+                        {**recurring, "date": day, "recurring_id": recurring["id"], "user_id": user_id}).rowcount > 0
+
+
 def imported_ids(conn: sqlite3.Connection, account_id: int) -> set[str]:
     rows = conn.execute("SELECT external_id FROM transactions WHERE account_id = ? AND external_id IS NOT NULL",
                         (account_id,))

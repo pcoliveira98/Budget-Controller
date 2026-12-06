@@ -14,10 +14,25 @@ beforeEach(() => {
 });
 
 async function boot(routes) {
-  const server = mockApi(lookups({ "GET /summary": SUMMARY, ...routes }));
+  const server = mockApi(lookups({ "GET /summary": SUMMARY, "POST /recurring/generate": { created: 0 }, ...routes }));
   await (await load("main")).ready;
   return server;
 }
+
+it("creates the recurring entries due before showing any data", async () => {
+  const server = await boot({ "POST /auth/refresh": SIGNED_IN });
+
+  const paths = server.calls.map((c) => `${c.method} ${c.path.split("?")[0]}`);
+  expect(paths.indexOf("POST /recurring/generate")).toBeLessThan(paths.indexOf("GET /summary"));
+  expect(server.requests("POST", "/recurring/generate")[0].body.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+});
+
+it("still opens the app when creating recurring entries fails", async () => {
+  await boot({ "POST /auth/refresh": SIGNED_IN, "POST /recurring/generate": fail(500, "Falha no servidor") });
+
+  expect($("#app").hidden).toBe(false);
+  expect($("#toast").textContent).toBe("Falha no servidor");
+});
 
 it("boots on the dashboard when a session exists and wires every tab", async () => {
   const server = await boot({ "POST /auth/refresh": SIGNED_IN, "GET /transactions": [], "GET /rules": [] });
