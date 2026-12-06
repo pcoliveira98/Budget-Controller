@@ -10,4 +10,5 @@ services:
       - ./data:/app/data        # o banco (financas.db) fica na pasta data do projeto
     environment:
       - COOKIE_SECURE=false     # local http only; never disable it behind a public HTTPS address
+      - ALLOWED_EMAILS=${ALLOWED_EMAILS:-}   # comma-separated, set in the git-ignored .env; empty allows only the first account
     restart: unless-stopped

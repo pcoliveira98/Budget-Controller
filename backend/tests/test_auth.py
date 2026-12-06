@@ -1,22 +1,22 @@
 import re
 import time
-from contextlib import closing
+from contextlib import ExitStack, closing
 
 import pytest
-from fastapi.routing import APIRoute
+from fastapi.testclient import TestClient
 
 from backend.database import connection
 from backend.main import app
 from backend.security import clock
 from backend.security.tokens import ACCESS_TTL, REFRESH_TTL, create_access_token
-from backend.services.auth import INVALID_CREDENTIALS, SESSION_EXPIRED
+from backend.services.auth import INVALID_CREDENTIALS, SESSION_EXPIRED, SIGN_UP_CLOSED
 
 USER = {"email": "user@example.com", "password": "correct horse"}
 PROTECTED = [
-    (method, re.sub(r"\{\w+\}", "1", route.path))
-    for route in app.routes
-    if isinstance(route, APIRoute) and route.path.startswith("/api/") and not route.path.startswith("/api/auth")
-    for method in route.methods
+    (method.upper(), re.sub(r"\{\w+\}", "1", path))
+    for path, operations in app.openapi()["paths"].items()
+    if path.startswith("/api/") and not path.startswith("/api/auth")
+    for method in operations
 ]
 
 
@@ -58,6 +58,14 @@ def rows(sql):
 def api(anonymous_client):
     anonymous_client.cookies.clear()
     return anonymous_client
+
+
+@pytest.fixture
+def from_address(anonymous_client):
+    """Clients on the same database whose requests come from a given IP."""
+    with ExitStack() as stack:
+        yield lambda address: stack.enter_context(
+            TestClient(app, base_url="https://testserver", client=(address, 50000)))
 
 
 @pytest.fixture
@@ -108,6 +116,53 @@ class TestRegister:
         assert USER["password"] not in stored_user["password_hash"]
         assert all(refresh_token not in row["token_hash"] for row in rows("SELECT token_hash FROM refresh_tokens"))
 
+    def test_limits_sign_up_attempts_per_address(self, api, from_address):
+        for i in range(4):
+            assert register(api, email=f"user{i}@example.com").status_code == 201
+        assert register(api, email="user0@example.com").status_code == 409
+        response = register(api, email="user5@example.com")
+        assert response.status_code == 429
+        assert "set-cookie" not in response.headers
+        assert register(from_address("198.51.100.4"), email="user5@example.com").status_code == 201
+
+
+def users_count():
+    return len(rows("SELECT id FROM users"))
+
+
+def expect_sign_up_refused(response):
+    assert response.status_code == 403
+    assert response.json()["detail"] == SIGN_UP_CLOSED
+    assert "set-cookie" not in response.headers
+
+
+class TestSignUpPolicy:
+    def test_without_a_list_only_the_first_account_can_be_created(self, api, monkeypatch):
+        monkeypatch.delenv("ALLOWED_EMAILS")
+        signed_in(register(api))
+        expect_sign_up_refused(register(api, email="second@example.com"))
+        assert users_count() == 1
+
+    def test_with_a_list_only_listed_emails_can_sign_up(self, api, monkeypatch):
+        monkeypatch.setenv("ALLOWED_EMAILS", " Friend@Example.com , user@example.com,")
+        expect_sign_up_refused(register(api, email="stranger@example.com"))
+        assert users_count() == 0
+        signed_in(register(api))
+        signed_in(register(api, email="friend@example.com"))
+        assert users_count() == 2
+
+    def test_people_outside_the_list_cannot_tell_who_signed_up(self, api, user, monkeypatch):
+        monkeypatch.setenv("ALLOWED_EMAILS", "friend@example.com")
+        expect_sign_up_refused(register(api))
+        expect_sign_up_refused(register(api, email="nobody@example.com"))
+        assert register(api, email="friend@example.com").status_code == 201
+        assert register(api, email="friend@example.com").status_code == 409
+
+    def test_a_star_lets_anyone_sign_up(self, api, monkeypatch):
+        monkeypatch.setenv("ALLOWED_EMAILS", "*")
+        for i in range(3):
+            signed_in(register(api, email=f"user{i}@example.com"))
+
 
 class TestLogin:
     def test_opens_a_new_session(self, api, user):
@@ -122,12 +177,34 @@ class TestLogin:
         assert response.json()["detail"] == INVALID_CREDENTIALS
         assert "set-cookie" not in response.headers
 
-    def test_blocks_an_email_after_five_failures(self, api, user):
+    def test_blocks_an_email_from_an_address_after_five_failures(self, api, user):
         for _ in range(5):
             assert login(api, password="wrong horse").status_code == 401
         assert login(api).status_code == 429
         assert register(api, email="other@example.com").status_code == 201
         assert login(api, email="other@example.com").status_code == 200
+
+    def test_failures_from_another_address_do_not_lock_the_owner_out(self, user, from_address):
+        attacker = from_address("203.0.113.7")
+        for _ in range(10):
+            assert login(attacker, password="wrong horse").status_code in (401, 429)
+        assert login(attacker).status_code == 429
+        signed_in(login(from_address("198.51.100.2")))
+
+    def test_blocks_an_address_that_tries_many_emails(self, user, from_address):
+        sprayer = from_address("203.0.113.8")
+        for i in range(20):
+            assert login(sprayer, email=f"victim{i}@example.com").status_code == 401
+        assert login(sprayer).status_code == 429
+        signed_in(login(from_address("198.51.100.3")))
+
+    def test_signing_in_does_not_clear_the_address_count(self, user, from_address):
+        sprayer = from_address("203.0.113.9")
+        for i in range(19):
+            login(sprayer, email=f"victim{i}@example.com")
+        signed_in(login(sprayer))
+        assert login(sprayer, email="victim19@example.com").status_code == 401
+        assert login(sprayer).status_code == 429
 
     def test_success_clears_previous_failures(self, api, user):
         for _ in range(4):

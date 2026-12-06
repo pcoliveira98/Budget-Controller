@@ -3,7 +3,7 @@ data/
 *.db
 *.db-journal
 *.sqlite*
-statements/
+/statements/
 *.ofx
 *.csv
 *.xlsx

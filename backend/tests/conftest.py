@@ -6,6 +6,7 @@ import pytest
 
 os.environ.setdefault("DATABASE_PATH", os.path.join(tempfile.mkdtemp(), "bootstrap.db"))
 os.environ.setdefault("JWT_SECRET", "test-secret-that-is-long-enough-for-hs256")
+os.environ.setdefault("ALLOWED_EMAILS", "*")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -21,7 +22,8 @@ OWNER = {"email": "owner@example.com", "password": "owner-password"}
 def anonymous_client(tmp_path, monkeypatch):
     monkeypatch.setattr(connection, "DB_PATH", tmp_path / "test.db")
     database.init()
-    auth.login_throttle.clear()
+    for throttle in auth.THROTTLES:
+        throttle.clear()
     with TestClient(app, base_url="https://testserver") as test_client:
         yield test_client
 

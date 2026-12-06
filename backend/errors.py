@@ -24,3 +24,7 @@ class TooManyRequestsError(DomainError):
 
 class InvalidReferenceError(DomainError):
     pass
+
+
+class ForbiddenError(DomainError):
+    pass

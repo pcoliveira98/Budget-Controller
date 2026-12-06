@@ -6,7 +6,7 @@ from ..schemas import Credentials, NewUser
 from ..security.tokens import REFRESH_TTL
 from ..services import auth as service
 from ..settings import COOKIE_SECURE
-from .dependencies import OK, Connection
+from .dependencies import OK, ClientAddress, Connection
 
 router = APIRouter(prefix="/api/auth")
 
@@ -20,13 +20,13 @@ def signed_in(response: Response, result: service.SignedIn) -> dict:
 
 
 @router.post("/register", status_code=201)
-def register(body: NewUser, response: Response, conn: Connection):
-    return signed_in(response, service.register(conn, body.email, body.password))
+def register(body: NewUser, response: Response, conn: Connection, address: ClientAddress):
+    return signed_in(response, service.register(conn, body.email, body.password, address))
 
 
 @router.post("/login")
-def login(body: Credentials, response: Response, conn: Connection):
-    return signed_in(response, service.login(conn, body.email, body.password))
+def login(body: Credentials, response: Response, conn: Connection, address: ClientAddress):
+    return signed_in(response, service.login(conn, body.email, body.password, address))
 
 
 @router.post("/refresh")

@@ -15,17 +15,31 @@ Add your own banks, cards and investment accounts in the Contas tab.
 ## Accounts and sessions
 Create an account on the sign-in screen. Passwords are hashed with Argon2id.
 
+Sign-up is closed by default: only the first account can be created. To let other people in, list their e-mails in `ALLOWED_EMAILS` (see below). An e-mail outside the list is refused before the app checks whether it is already registered, so outsiders cannot find out who uses it.
+
 Each user only sees and changes their own accounts, categories, entries and rules. New users start with the default categories and a "Carteira" account. The first account created on a database from before sign-in existed takes over its data.
 
 - The access token (JWT, 5 minutes) is kept only in the page memory and sent as `Authorization: Bearer`.
 - The refresh token (30 days) is an `HttpOnly`, `SameSite=Strict` cookie limited to `/api/auth`. Only its SHA-256 hash is stored.
 - Every refresh replaces the refresh token. Reusing an old one ends the whole session, since it means the token was copied.
 - Each request checks that its session is still open, so signing out takes effect immediately.
-- Five failed sign-ins lock that e-mail for 15 minutes.
+- Five failed sign-ins lock that e-mail for 15 minutes, only for the IP they came from, so nobody can lock the owner out.
+- Twenty failed sign-ins from one IP, on any e-mails, lock that IP for 15 minutes. Signing in does not reset this count.
+- Each IP can try to create at most five accounts per hour.
 
 Settings (environment variables):
 - `JWT_SECRET`: signing key. When unset, a random one is created in `data/jwt-secret`.
-- `COOKIE_SECURE`: defaults to `true`. `docker-compose.yml` sets it to `false` because the local app runs on plain http. Keep it `true` behind HTTPS.
+- `ALLOWED_EMAILS`: comma-separated e-mails that may sign up, or `*` for anyone. Empty means only the first account. For the local app, put it in a `.env` file next to `docker-compose.yml` (for example `ALLOWED_EMAILS=you@example.com,friend@example.com`). `.env` is ignored by Git, so the e-mails stay out of the repository.
+- `COOKIE_SECURE`: defaults to `true`, which also sends `Strict-Transport-Security`. `docker-compose.yml` sets it to `false` because the local app runs on plain http. Keep it `true` behind HTTPS.
+- `FORWARDED_ALLOW_IPS`: read by uvicorn. Behind a reverse proxy, set it to the proxy's IP so the real client IP is taken from `X-Forwarded-For`. Without it, every request seems to come from the proxy and the per-IP limits apply to everyone at once.
+
+## Security
+- Every response sends a strict Content-Security-Policy (only this server's scripts, no inline scripts, no framing), plus `nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`.
+- No third-party scripts: Chart.js is served from `frontend/vendor/`.
+- API responses are sent with `Cache-Control: no-store`.
+- Request bodies are limited to 5 MB. Text fields, amounts and colors have length, range and format limits.
+- The interactive API docs (`/docs`, `/redoc`, `/openapi.json`) are turned off.
+- All SQL uses bound parameters. `backend/tests/test_injection.py` sends injection payloads through every input.
 
 ## Importing statements
 In the Importar tab, pick an account and an OFX or CSV file exported by your bank.
@@ -52,7 +66,7 @@ Business rules live in the backend. The frontend only renders data and handles u
   - `services/`: business rules, such as account deletion, rule application, import preview and commit, and the monthly summary.
   - `repositories/`: SQL queries, one module per table or report.
   - `statements/`: pure OFX/CSV parsing (amounts, dates, encodings, column detection).
-  - `security/`: password hashing, tokens, sign-in throttling. `settings.py`: environment configuration.
+  - `security/`: password hashing, tokens, sign-in throttling, request size limit. `settings.py`: environment configuration.
   - `categorization.py`: rule matching. `errors.py`: domain errors, mapped to HTTP status codes in `main.py`.
   - `database/`: connection, schema/migrations and default data.
 - **`frontend/`**: `index.html`, `style.css`, Node test tooling and `tests/`
@@ -60,6 +74,7 @@ Business rules live in the backend. The frontend only renders data and handles u
   - `js/auth/`: sign-in screen and switching between it and the app.
   - `js/components/`: reusable UI pieces, such as select options, category tag, amount cell, charts and the create/edit/delete dialog.
   - `js/<feature>/`: one folder per tab (`dashboard`, `transactions`, `accounts`, `categories`, `import`, `rules`), with a `page.js` and its parts.
+  - `vendor/`: third-party files served as is (Chart.js 4.4.1 and its MIT license).
 - **Root**: Docker setup and the `start`/`stop`/`test` scripts.
 - `data/`: SQLite database, created on first run
 
