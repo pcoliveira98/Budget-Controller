@@ -15,6 +15,7 @@ INVALID_CREDENTIALS = "E-mail ou senha inválidos."
 SESSION_EXPIRED = "Sessão expirada. Entre novamente."
 TOO_MANY_ATTEMPTS = "Muitas tentativas. Tente novamente em alguns minutos."
 SIGN_UP_CLOSED = "Cadastro não permitido para este e-mail."
+WRONG_PASSWORD = "Senha incorreta."
 
 login_throttle = Throttle(limit=5, window=15 * 60)
 address_throttle = Throttle(limit=20, window=15 * 60)
@@ -43,18 +44,17 @@ def register(conn: sqlite3.Connection, email: str, password: str, address: str) 
 
 
 def login(conn: sqlite3.Connection, email: str, password: str, address: str) -> SignedIn:
-    """Failures lock an e-mail only for the address they came from, so others cannot lock its owner out."""
-    attempt = f"{address} {email}"
-    if login_throttle.blocked(attempt) or address_throttle.blocked(address):
-        raise TooManyRequestsError(TOO_MANY_ATTEMPTS)
-    user = users.get_by_email(conn, email)
-    if not verify_password(password, user and user["password_hash"]):
-        login_throttle.record(attempt)
-        address_throttle.record(address)
+    user = _check_password(conn, email, password, address)
+    if not user:
         raise UnauthorizedError(INVALID_CREDENTIALS)
-    login_throttle.reset(attempt)
     sessions.delete_expired_tokens(conn, clock.now())
     return _start_session(conn, {"id": user["id"], "email": user["email"]})
+
+
+def confirm_password(conn: sqlite3.Connection, email: str, password: str, address: str) -> None:
+    """Asked before irreversible actions, so a stolen access token alone cannot perform them."""
+    if not _check_password(conn, email, password, address):
+        raise ForbiddenError(WRONG_PASSWORD)
 
 
 def refresh(conn: sqlite3.Connection, refresh_token: str | None) -> SignedIn:
@@ -80,6 +80,20 @@ def authenticate(conn: sqlite3.Connection, access_token: str | None) -> dict:
     if not claims or not sessions.is_active(conn, claims["sid"], int(claims["sub"])):
         raise UnauthorizedError(SESSION_EXPIRED)
     return users.get(conn, int(claims["sub"]))
+
+
+def _check_password(conn: sqlite3.Connection, email: str, password: str, address: str) -> dict | None:
+    """Failures lock an e-mail only for the address they came from, so others cannot lock its owner out."""
+    attempt = f"{address} {email}"
+    if login_throttle.blocked(attempt) or address_throttle.blocked(address):
+        raise TooManyRequestsError(TOO_MANY_ATTEMPTS)
+    user = users.get_by_email(conn, email)
+    if not verify_password(password, user and user["password_hash"]):
+        login_throttle.record(attempt)
+        address_throttle.record(address)
+        return None
+    login_throttle.reset(attempt)
+    return user
 
 
 def _may_sign_up(conn: sqlite3.Connection, email: str) -> bool:

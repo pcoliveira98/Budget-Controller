@@ -36,7 +36,7 @@
       <button id="month-next" aria-label="Próximo mês">›</button>
     </div>
     <div class="user-menu">
-      <span id="user-email"></span>
+      <button class="link user-email" id="user-email" title="Meus dados"></button>
       <button class="link" id="logout">Sair</button>
     </div>
   </header>
@@ -227,6 +227,22 @@
         <span class="spacer"></span>
         <button type="button" class="cancel">Cancelar</button>
         <button type="submit" class="primary">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="profile-modal">
+    <form id="profile-form">
+      <h2>Meus dados</h2>
+      <p class="hint">Baixe uma cópia de tudo o que você cadastrou: contas, categorias, lançamentos e regras.</p>
+      <button type="button" class="cancel" id="profile-export">Baixar meus dados (JSON)</button>
+      <h3>Excluir conta</h3>
+      <p class="hint">Apaga sua conta e todos os seus dados. Não dá para desfazer.</p>
+      <label>Confirme com sua senha<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+      <div class="actions">
+        <button type="submit" class="danger">Excluir conta</button>
+        <span class="spacer"></span>
+        <button type="button" class="cancel" id="profile-close">Fechar</button>
       </div>
     </form>
   </dialog>

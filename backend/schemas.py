@@ -75,3 +75,7 @@ class Credentials(BaseModel):
 
 class NewUser(Credentials):
     password: str = Field(min_length=8, max_length=128)
+
+
+class PasswordConfirmation(BaseModel):
+    password: str = Field(max_length=128)
