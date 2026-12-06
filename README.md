@@ -59,7 +59,9 @@ In the Recorrentes tab, register entries that repeat, such as rent, subscription
 - When the app opens, it creates every entry due up to today, using the browser's date. A start date in the past fills in the months already gone.
 - Monthly and yearly entries keep the day of the first one. In shorter months they fall on the last day (the 31st becomes the 28th in February).
 - Created entries are normal entries marked with ↻ in Lançamentos. Editing or deleting one does not change the recurrence, and a deleted one is not created again.
-- Editing a recurrence changes only the entries still to come. Deleting it keeps the entries already created.
+- The entries still to come appear in Lançamentos as "previsto", in the current and later months, up to the end date. They follow the list filters and do not count in account balances. Clicking one opens its recurrence.
+- The dashboard counts them in the month's income, expenses, categories, top expenses and history, and shows how much of each total is projected. Net worth stays at today's value, with the one expected at the end of the selected month below it.
+- Editing a recurrence changes the entries still to come. If it already created an entry this month, the app asks whether to change that one too. Deleting a recurrence keeps the entries already created.
 - An account used by a recurrence cannot be deleted until the recurrence is.
 
 ## Backup

@@ -2,6 +2,7 @@ import sqlite3
 from typing import Optional
 
 from ..database.connection import fetch_all
+from .filters import entry_filters
 
 SELECT_WITH_NAMES = """
     SELECT t.*, a.name AS account_name, c.name AS category_name, c.color AS category_color
@@ -13,16 +14,11 @@ FIELDS = ":date, :amount, :type, :description, :account_id, :category_id"
 
 def search(conn: sqlite3.Connection, user_id: int, month: Optional[str] = None, account_id: Optional[int] = None,
            category_id: Optional[int] = None, text: Optional[str] = None) -> list[dict]:
-    filters = [
-        ("substr(t.date, 1, 7) = ?", month),
-        ("t.account_id = ?", account_id),
-        ("t.category_id = ?", category_id),
-        ("t.description LIKE ?", f"%{text}%" if text else None),
-    ]
-    active = [(clause, value) for clause, value in filters if value]
-    where = " AND ".join(["t.user_id = ?", *(clause for clause, _ in active)])
-    return fetch_all(conn, f"{SELECT_WITH_NAMES} WHERE {where} ORDER BY t.date DESC, t.id DESC",
-                     [user_id, *(value for _, value in active)])
+    where, params = entry_filters("t", user_id, account_id, category_id, text)
+    if month:
+        where += " AND substr(t.date, 1, 7) = ?"
+        params.append(month)
+    return fetch_all(conn, f"{SELECT_WITH_NAMES} WHERE {where} ORDER BY t.date DESC, t.id DESC", params)
 
 
 def create(conn: sqlite3.Connection, user_id: int, transaction: dict) -> int:
@@ -54,6 +50,14 @@ def insert_recurring(conn: sqlite3.Connection, user_id: int, recurring: dict, da
                             (date, amount, type, description, account_id, category_id, recurring_id, user_id)
                             VALUES ({FIELDS}, :recurring_id, :user_id)""",
                         {**recurring, "date": day, "recurring_id": recurring["id"], "user_id": user_id}).rowcount > 0
+
+
+def update_recurring_entries(conn: sqlite3.Connection, user_id: int, recurring_id: int, recurring: dict,
+                             since: str) -> int:
+    return conn.execute("""UPDATE transactions SET amount = :amount, type = :type, description = :description,
+                           account_id = :account_id, category_id = :category_id
+                           WHERE recurring_id = :recurring_id AND user_id = :user_id AND date >= :since""",
+                        {**recurring, "recurring_id": recurring_id, "user_id": user_id, "since": since}).rowcount
 
 
 def imported_ids(conn: sqlite3.Connection, account_id: int) -> set[str]:

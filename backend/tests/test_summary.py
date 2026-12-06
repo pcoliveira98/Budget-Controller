@@ -26,8 +26,8 @@ def test_expenses_by_category_with_uncategorized_bucket(client, make_account, ma
     make_transaction(bank, 999999, "income")
 
     assert summary(client)["by_category"] == [
-        {"name": "Food", "color": "#ff0000", "total": 5000},
-        {"name": "Sem categoria", "color": "#a1a1aa", "total": 1000},
+        {"category_id": food, "name": "Food", "color": "#ff0000", "total": 5000},
+        {"category_id": None, "name": "Sem categoria", "color": "#a1a1aa", "total": 1000},
     ]
 
 
@@ -49,4 +49,5 @@ def test_history_has_last_twelve_months_up_to_selected_in_order(client, make_acc
 
     history = summary(client, "2026-01")["history"]
     assert [h["month"] for h in history] == [f"2025-{m:02d}" for m in range(2, 13)] + ["2026-01"]
-    assert history[-1] == {"month": "2026-01", "income": 5000, "expenses": 0}
+    assert history[-1] == {"month": "2026-01", "income": 5000, "expenses": 0, "projected_income": 0,
+                           "projected_expenses": 0}

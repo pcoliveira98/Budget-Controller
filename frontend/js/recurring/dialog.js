@@ -1,7 +1,8 @@
 import { entityDialog } from "../components/entity-dialog.js";
 import { categoryOptions, options } from "../components/options.js";
+import { ask } from "../components/question.js";
 import { $ } from "../core/dom.js";
-import { centsToInput, toCents, today } from "../core/format.js";
+import { centsToInput, formatDate, toCents, today } from "../core/format.js";
 import { activeAccounts, state } from "../core/state.js";
 
 function fillCategories(fields, type, selected = null) {
@@ -41,6 +42,16 @@ function validate(body) {
   return null;
 }
 
+async function beforeSave(body, current) {
+  const month = today().slice(0, 7);
+  if (!current?.last_entry_date?.startsWith(month)) return body;
+  const answer = await ask(current.frequency === "weekly"
+    ? "Atualizar também os lançamentos deste mês que já foram criados?"
+    : `Atualizar também o lançamento de ${formatDate(current.last_entry_date)}, que já foi criado?`);
+  if (answer === null) return null;
+  return answer ? { ...body, update_entries_from: `${month}-01` } : body;
+}
+
 export function createRecurringDialog(onChange) {
   const form = $("#recurring-form");
   form.querySelectorAll("input[name=type]").forEach((radio) =>
@@ -48,7 +59,7 @@ export function createRecurringDialog(onChange) {
   return entityDialog({
     name: "recurring",
     resource: "/recurring",
-    fill, read, validate, onChange,
+    fill, read, validate, beforeSave, onChange,
     messages: {
       saved: "Recorrência salva",
       deleted: "Recorrência excluída",

@@ -2,12 +2,16 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { $, load, mockApi } from "./helpers.js";
 
 const SUMMARY = {
-  income: 500000, expenses: 200000, month_balance: 300000, net_worth: -150000,
+  income: 500000, expenses: 200000, projected_income: 0, projected_expenses: 0, month_balance: 300000,
+  net_worth: -150000, projected_net_worth: -150000,
   by_category: [
     { name: "Groceries", color: "#f00", total: 150000 },
     { name: "Sem categoria", color: "#a1a1aa", total: 50000 },
   ],
-  history: [{ month: "2026-02", income: 400000, expenses: 100000 }, { month: "2026-03", income: 500000, expenses: 200000 }],
+  history: [
+    { month: "2026-02", income: 400000, expenses: 100000, projected_income: 0, projected_expenses: 0 },
+    { month: "2026-03", income: 500000, expenses: 200000, projected_income: 0, projected_expenses: 0 },
+  ],
   top_expenses: [
     { date: "2026-03-10", description: "<script>x</script>", amount: 150000, category_name: "Groceries" },
     { date: "2026-03-11", description: "", amount: 50000, category_name: null },
@@ -42,6 +46,41 @@ describe("dashboard", () => {
     await render({ ...SUMMARY, net_worth: 0 });
     expect($("#kpi-month-balance").className).toBe("pos");
     expect($("#kpi-net-worth").className).toBe("");
+  });
+
+  it("tells how much of the month is projected and the net worth expected at its end", async () => {
+    await render();
+    expect($("#kpi-income-note").hidden).toBe(true);
+    expect($("#kpi-expenses-note").hidden).toBe(true);
+    expect($("#kpi-net-worth-note").hidden).toBe(true);
+
+    await render({ ...SUMMARY, projected_income: 0, projected_expenses: 150000, projected_net_worth: -300000 });
+    expect($("#kpi-income-note").hidden).toBe(true);
+    expect($("#kpi-expenses-note").hidden).toBe(false);
+    expect($("#kpi-expenses-note").textContent).toMatch(/^inclui R\$\s1\.500,00 previsto$/);
+    expect($("#kpi-net-worth-note").textContent).toMatch(/^Previsto no fim do mês: -R\$\s3\.000,00$/);
+
+    await render({ ...SUMMARY, projected_income: 2000 });
+    expect($("#kpi-income-note").textContent).toMatch(/^inclui R\$\s20,00 previsto$/);
+  });
+
+  it("stacks projected amounts over the real ones in the history", async () => {
+    await render({ ...SUMMARY, history: [
+      { month: "2026-03", income: 500000, expenses: 200000, projected_income: 500000, projected_expenses: 50000 },
+    ] });
+
+    const bars = chartOfType("bar");
+    expect(bars.config.data.datasets.map((d) => [d.label, d.stack, d.data])).toEqual([
+      ["Receitas", "income", [0]], ["Receitas previstas", "income", [5000]],
+      ["Despesas", "expenses", [1500]], ["Despesas previstas", "expenses", [500]],
+    ]);
+    expect(bars.config.options.scales.x.stacked).toBe(true);
+    expect(bars.config.options.scales.y.stacked).toBe(true);
+  });
+
+  it("marks projected top expenses", async () => {
+    await render({ ...SUMMARY, top_expenses: [{ ...SUMMARY.top_expenses[1], description: "Rent", projected: true }] });
+    expect($("#top-expenses .projected-tag").textContent).toBe("previsto");
   });
 
   it("plots category totals in reais with their colors and BRL tooltips", async () => {

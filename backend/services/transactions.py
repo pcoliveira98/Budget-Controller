@@ -2,7 +2,9 @@ import sqlite3
 from typing import Optional
 
 from ..errors import NotFoundError
+from ..recurrence import month_range
 from ..repositories import transactions as repository
+from . import recurring
 from .references import check_references
 
 NOT_FOUND = "Lançamento não encontrado"
@@ -11,7 +13,12 @@ NOT_FOUND = "Lançamento não encontrado"
 def search_transactions(conn: sqlite3.Connection, user_id: int, month: Optional[str] = None,
                         account_id: Optional[int] = None, category_id: Optional[int] = None,
                         text: Optional[str] = None) -> list[dict]:
-    return repository.search(conn, user_id, month, account_id, category_id, text)
+    """With a month, also lists the entries its recurrences will still create, marked as projected."""
+    found = repository.search(conn, user_id, month, account_id, category_id, text)
+    if not month:
+        return found
+    upcoming = recurring.projected(conn, user_id, *month_range(month), account_id, category_id, text)
+    return sorted(found + upcoming, key=lambda entry: entry["date"], reverse=True)
 
 
 def create_transaction(conn: sqlite3.Connection, user_id: int, transaction: dict) -> int:

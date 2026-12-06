@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from ..schemas import GenerateIn, RecurringIn
+from ..schemas import GenerateIn, RecurringIn, RecurringUpdate
 from ..services import recurring as service
 from .dependencies import OK, Connection, CurrentUser
 
@@ -23,8 +23,9 @@ def generate_due(body: GenerateIn, conn: Connection, user: CurrentUser):
 
 
 @router.put("/{recurring_id}")
-def update_recurring(recurring_id: int, recurring: RecurringIn, conn: Connection, user: CurrentUser):
-    service.update_recurring(conn, user["id"], recurring_id, recurring.model_dump(mode="json"))
+def update_recurring(recurring_id: int, recurring: RecurringUpdate, conn: Connection, user: CurrentUser):
+    data = recurring.model_dump(mode="json")
+    service.update_recurring(conn, user["id"], recurring_id, data, data.pop("update_entries_from"))
     return OK
 
 

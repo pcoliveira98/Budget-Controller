@@ -5,8 +5,10 @@ import { toast } from "../core/toast.js";
 /**
  * Create/edit/delete dialog bound to #<name>-modal, #<name>-form and #<name>-delete.
  * Callers only describe how to fill the form, read it back and validate it.
+ * `beforeSave` may add to the body, or return null to cancel saving.
  */
-export function entityDialog({ name, resource, fill, read, validate = () => null, messages, onChange }) {
+export function entityDialog({ name, resource, fill, read, validate = () => null, beforeSave = (body) => body,
+                               messages, onChange }) {
   const modal = $(`#${name}-modal`);
   const form = $(`#${name}-form`);
   const deleteButton = $(`#${name}-delete`);
@@ -23,11 +25,13 @@ export function entityDialog({ name, resource, fill, read, validate = () => null
     }
   }
 
-  function save(event) {
+  async function save(event) {
     event.preventDefault();
-    const body = read(form.elements, current);
-    const error = validate(body);
+    const fields = read(form.elements, current);
+    const error = validate(fields);
     if (error) return toast(error);
+    const body = await beforeSave(fields, current);
+    if (!body) return;
     const request = current
       ? () => api(`${resource}/${current.id}`, { method: "PUT", body })
       : () => api(resource, { method: "POST", body });

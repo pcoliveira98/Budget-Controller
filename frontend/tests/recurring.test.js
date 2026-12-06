@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { $, change, click, fail, load, lookups, mockApi, settle, submit, toastText } from "./helpers.js";
 
 const RENT = { id: 7, description: "<b>Rent</b>", amount: 150000, type: "expense", frequency: "monthly",
-               start_date: "2026-01-05", end_date: null, next_date: "2026-04-05", account_id: 1,
+               start_date: "2026-01-05", end_date: null, next_date: "2026-04-05", last_entry_date: "2026-03-05", account_id: 1,
                account_name: "Main bank", category_id: 10, category_name: "Groceries", category_color: "#f00" };
 const SALARY = { id: 8, description: "Salary", amount: 500000, type: "income", frequency: "weekly",
-                 start_date: "2026-03-06", end_date: "2026-03-20", next_date: null, account_id: 2,
+                 start_date: "2026-03-06", end_date: "2026-03-20", next_date: null, last_entry_date: "2026-03-20", account_id: 2,
                  account_name: "Old card", category_id: 20, category_name: "Salary", category_color: "#00f" };
 
 let server;
@@ -112,14 +112,66 @@ describe("dialog", () => {
     expect($("#recurring-delete").hidden).toBe(false);
   });
 
-  it("saves changes to an existing entry", async () => {
+  it("saves changes without asking when nothing was created this month", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 3, 2, 10) });
     await setup();
     await click(rows()[0]);
     fillForm({ amount: "1.700,00", end_date: "2026-12-05" });
     await submit("#recurring-form");
     await settle();
 
-    expect(server.requests("PUT", "/recurring/7")[0].body).toMatchObject({ amount: 170000, end_date: "2026-12-05" });
+    expect($("#question-modal").open).toBeFalsy();
+    const { body } = server.requests("PUT", "/recurring/7")[0];
+    expect(body).toMatchObject({ amount: 170000, end_date: "2026-12-05" });
+    expect(body).not.toHaveProperty("update_entries_from");
+  });
+
+  describe("when an entry was already created this month", () => {
+    beforeEach(async () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 2, 20, 10) });
+      await setup();
+      await click(rows()[0]);
+      fillForm({ amount: "1.700,00" });
+      await submit("#recurring-form");
+    });
+
+    it("asks whether to update it too and does so on yes", async () => {
+      expect($("#question-modal").open).toBe(true);
+      expect($("#question-text").textContent).toBe("Atualizar também o lançamento de 05/03/2026, que já foi criado?");
+      expect(server.requests("PUT", "/recurring/7")).toHaveLength(0);
+
+      await click("#question-yes");
+      await settle();
+
+      expect($("#question-modal").open).toBe(false);
+      expect(server.requests("PUT", "/recurring/7")[0].body).toMatchObject({ amount: 170000, update_entries_from: "2026-03-01" });
+      expect($("#recurring-modal").open).toBe(false);
+    });
+
+    it("changes only the next entries on no", async () => {
+      await click("#question-no");
+      await settle();
+
+      const { body } = server.requests("PUT", "/recurring/7")[0];
+      expect(body.amount).toBe(170000);
+      expect(body).not.toHaveProperty("update_entries_from");
+    });
+
+    it("saves nothing when the question is dismissed", async () => {
+      $("#question-modal").dispatchEvent(new Event("cancel"));
+      await settle();
+
+      expect(server.requests("PUT", "/recurring/7")).toHaveLength(0);
+      expect($("#recurring-modal").open).toBe(true);
+    });
+  });
+
+  it("asks about this month's entries of a weekly one", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 2, 21, 10) });
+    await setup();
+    await click(rows()[1]);
+    await submit("#recurring-form");
+    expect($("#question-text").textContent).toBe("Atualizar também os lançamentos deste mês que já foram criados?");
   });
 
   it("switches the category list with the type", async () => {

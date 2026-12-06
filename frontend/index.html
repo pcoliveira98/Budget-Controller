@@ -45,10 +45,10 @@
   <main>
     <section id="tab-dashboard" class="tab">
       <div class="cards">
-        <div class="card"><span>Receitas do mês</span><strong id="kpi-income" class="pos"></strong></div>
-        <div class="card"><span>Despesas do mês</span><strong id="kpi-expenses" class="neg"></strong></div>
+        <div class="card"><span>Receitas do mês</span><strong id="kpi-income" class="pos"></strong><small id="kpi-income-note" hidden></small></div>
+        <div class="card"><span>Despesas do mês</span><strong id="kpi-expenses" class="neg"></strong><small id="kpi-expenses-note" hidden></small></div>
         <div class="card"><span>Saldo do mês</span><strong id="kpi-month-balance"></strong></div>
-        <div class="card"><span>Patrimônio total</span><strong id="kpi-net-worth"></strong></div>
+        <div class="card"><span>Patrimônio total</span><strong id="kpi-net-worth"></strong><small id="kpi-net-worth-note" hidden></small></div>
       </div>
       <div class="grid2">
         <div class="panel">
@@ -92,7 +92,7 @@
     <section id="tab-recurring" class="tab" hidden>
       <div class="toolbar"><button class="primary" id="new-recurring">+ Nova recorrência</button></div>
       <div class="panel table-wrap">
-        <p class="hint">Aluguel, assinaturas, salário… Os lançamentos são criados sozinhos na data, até hoje.</p>
+        <p class="hint">Aluguel, assinaturas, salário… Os lançamentos são criados sozinhos na data, e os próximos aparecem como previstos em Lançamentos.</p>
         <table>
           <thead><tr><th>Descrição</th><th>Frequência</th><th>Próximo</th><th>Categoria</th><th>Conta</th><th class="right">Valor</th></tr></thead>
           <tbody id="recurring-table"></tbody>
@@ -221,7 +221,7 @@
       <label>Último lançamento (opcional)<input name="end_date" type="date"></label>
       <label>Categoria<select name="category_id"></select></label>
       <label>Conta<select name="account_id" required></select></label>
-      <p class="hint" id="recurring-edit-hint" hidden>Alterações valem para os próximos lançamentos; os já criados ficam como estão.</p>
+      <p class="hint" id="recurring-edit-hint" hidden>Alterações valem para os próximos lançamentos. Se já houver um criado neste mês, você escolhe se ele também muda.</p>
       <div class="actions">
         <button type="button" class="danger" id="recurring-delete" hidden>Excluir</button>
         <span class="spacer"></span>
@@ -286,6 +286,17 @@
         <button type="submit" class="danger">Excluir conta</button>
         <span class="spacer"></span>
         <button type="button" class="cancel" id="profile-close">Fechar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="question-modal">
+    <form>
+      <p id="question-text"></p>
+      <div class="actions">
+        <span class="spacer"></span>
+        <button type="button" class="cancel" id="question-no">Não</button>
+        <button type="button" class="primary" id="question-yes">Sim</button>
       </div>
     </form>
   </dialog>

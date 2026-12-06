@@ -82,14 +82,12 @@ def test_search_matches_payloads_only_as_text(client, make_account, other_client
 
 
 @pytest.mark.parametrize("payload", PAYLOADS)
-def test_month_filters_treat_payloads_as_a_month_that_has_no_data(client, make_account, other_client, bystander,
-                                                                  payload):
+def test_month_filters_reject_payloads(client, make_account, other_client, bystander, payload):
     created(client.post("/api/transactions", json=entry(make_account(), "Mine")))
     month = f"{MONTH}{payload}"
 
-    assert client.get("/api/transactions", params={"month": month}).json() == []
-    summary = client.get("/api/summary", params={"month": month}).json()
-    assert (summary["income"], summary["expenses"], summary["by_category"], summary["top_expenses"]) == (0, 0, [], [])
+    assert client.get("/api/transactions", params={"month": month}).status_code == 422
+    assert client.get("/api/summary", params={"month": month}).status_code == 422
     assert_untouched(other_client, bystander)
 
 

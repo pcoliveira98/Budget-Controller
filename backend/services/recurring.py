@@ -31,17 +31,41 @@ def create_recurring(conn: sqlite3.Connection, user_id: int, recurring: dict) ->
     return repository.create(conn, user_id, recurring)
 
 
-def update_recurring(conn: sqlite3.Connection, user_id: int, recurring_id: int, recurring: dict) -> None:
-    """Changes apply to the next entries; the ones already created stay as they are."""
+def update_recurring(conn: sqlite3.Connection, user_id: int, recurring_id: int, recurring: dict,
+                     update_entries_from: Optional[str] = None) -> None:
+    """Changes apply to the next entries. The ones already created stay as they are, except those dated on or
+    after `update_entries_from`, which get the new amount, type, description, account and category."""
     check_references(conn, user_id, recurring["account_id"], [recurring["category_id"]])
     if not repository.update(conn, user_id, recurring_id, recurring):
         raise NotFoundError(NOT_FOUND)
+    if update_entries_from:
+        transactions.update_recurring_entries(conn, user_id, recurring_id, recurring, update_entries_from)
 
 
 def delete_recurring(conn: sqlite3.Connection, user_id: int, recurring_id: int) -> None:
     """The entries already created are kept."""
     if not repository.delete(conn, user_id, recurring_id):
         raise NotFoundError(NOT_FOUND)
+
+
+PROJECTED_FIELDS = ("amount", "type", "description", "account_id", "account_name", "category_id", "category_name",
+                    "category_color")
+
+
+def projected(conn: sqlite3.Connection, user_id: int, first: Optional[date], last: date,
+              account_id: Optional[int] = None, category_id: Optional[int] = None,
+              text: Optional[str] = None) -> list[dict]:
+    """The entries the recurrences will still create from `first` (or from now) to `last`, up to their end date."""
+    entries = []
+    for item in repository.list_all(conn, user_id, account_id, category_id, text):
+        bounds = [day for day in (_date(item["generated_until"]), first and first - timedelta(days=1)) if day]
+        after = max(bounds) if bounds else None
+        end = _date(item["end_date"])
+        until = min(last, end) if end else last
+        for day in recurrence.dates_between(item["frequency"], _date(item["start_date"]), after, until):
+            entries.append({"id": None, "projected": True, "recurring_id": item["id"], "date": day.isoformat(),
+                            **{field: item[field] for field in PROJECTED_FIELDS}})
+    return entries
 
 
 def generate_due(conn: sqlite3.Connection, user_id: int, today: date) -> int:

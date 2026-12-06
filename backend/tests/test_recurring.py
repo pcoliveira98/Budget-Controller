@@ -134,8 +134,12 @@ class TestGenerate:
 
     def test_waits_for_a_future_start(self, client, account, create):
         create(recurring(account, start_date="2026-04-01"))
-        assert generate(client) == 0
-        assert client.get("/api/recurring").json()[0]["next_date"] == "2026-04-01"
+        create(recurring(account, description="Gym", start_date="2026-03-01"))
+        assert generate(client) == 1
+        [gym, rent] = client.get("/api/recurring").json()
+        assert rent["next_date"] == "2026-04-01"
+        assert rent["last_entry_date"] is None
+        assert gym["last_entry_date"] == "2026-03-01"
 
     def test_the_browser_date_may_be_at_most_one_day_ahead(self, client, account, create, server_today):
         create(recurring(account, frequency="weekly", start_date="2026-03-19"))
@@ -156,6 +160,21 @@ class TestGenerate:
         assert sorted(generated(client)) == [("2026-01-05", 150000), ("2026-02-05", 150000),
                                              ("2026-03-05", 150000), ("2026-04-05", 170000)]
 
+    def test_can_also_update_the_entries_already_created_from_a_date(self, client, account, create):
+        recurring_id = create(recurring(account))
+        create(recurring(account, description="Gym", amount=9000))
+        generate(client)
+        rent = next(r for r in client.get("/api/recurring").json() if r["id"] == recurring_id)
+        assert rent["last_entry_date"] == "2026-03-05"
+
+        body = recurring(account, amount=170000, description="New rent", update_entries_from="2026-03-01")
+        assert client.put(f"/api/recurring/{recurring_id}", json=body).status_code == 200
+
+        entries = sorted((t["date"], t["description"], t["amount"]) for t in client.get("/api/transactions").json())
+        assert entries == [("2026-01-05", "Gym", 9000), ("2026-01-05", "Rent", 150000),
+                           ("2026-02-05", "Gym", 9000), ("2026-02-05", "Rent", 150000),
+                           ("2026-03-05", "Gym", 9000), ("2026-03-05", "New rent", 170000)]
+
     def test_deleting_keeps_the_entries_already_created(self, client, account, create):
         recurring_id = create(recurring(account))
         generate(client)
@@ -166,6 +185,123 @@ class TestGenerate:
         descriptions = [t["description"] for t in client.get("/api/transactions").json()]
         assert descriptions == ["Rent"] * 3
         assert rows("SELECT COUNT(*) AS n FROM transactions WHERE recurring_id IS NOT NULL")[0]["n"] == 0
+
+
+def month_entries(client, month, query=""):
+    return [(t["date"], t["description"], t.get("projected", False))
+            for t in client.get(f"/api/transactions?month={month}{query}").json()]
+
+
+class TestProjected:
+    def test_later_months_show_the_entries_to_come_until_the_end_date(self, client, account, make_category, create):
+        category = make_category("Housing")
+        recurring_id = create(recurring(account, category, end_date="2026-05-31"))
+        generate(client)
+
+        [april] = client.get("/api/transactions?month=2026-04").json()
+        assert april == {"id": None, "projected": True, "recurring_id": recurring_id, "date": "2026-04-05",
+                         "amount": 150000, "type": "expense", "description": "Rent", "account_id": account,
+                         "account_name": "Main bank", "category_id": category, "category_name": "Housing",
+                         "category_color": april["category_color"]}
+        assert month_entries(client, "2026-05") == [("2026-05-05", "Rent", True)]
+        assert month_entries(client, "2026-06") == []
+        assert month_entries(client, "2026-03") == [("2026-03-05", "Rent", False)]
+
+    def test_this_month_shows_the_days_still_to_come_after_the_created_ones(self, client, account, create):
+        create(recurring(account, frequency="weekly", start_date="2026-03-06"))
+        generate(client)
+        assert month_entries(client, "2026-03") == [("2026-03-27", "Rent", True), ("2026-03-20", "Rent", False),
+                                                    ("2026-03-13", "Rent", False), ("2026-03-06", "Rent", False)]
+
+    def test_a_deleted_entry_is_not_shown_as_projected(self, client, account, create):
+        create(recurring(account))
+        generate(client)
+        march = client.get("/api/transactions?month=2026-03").json()[0]
+        client.delete(f"/api/transactions/{march['id']}")
+        assert month_entries(client, "2026-03") == []
+
+    def test_a_future_start_shows_from_its_first_date(self, client, account, create):
+        create(recurring(account, start_date="2026-04-10"))
+        assert month_entries(client, "2026-03") == []
+        assert month_entries(client, "2026-04") == [("2026-04-10", "Rent", True)]
+
+    def test_follows_the_list_filters(self, client, account, make_account, make_category, create):
+        category = make_category("Housing")
+        wallet = make_account("Wallet")
+        create(recurring(account, category))
+        create(recurring(wallet, description="Gym"))
+
+        assert month_entries(client, "2026-04", f"&account_id={wallet}") == [("2026-04-05", "Gym", True)]
+        assert month_entries(client, "2026-04", f"&category_id={category}") == [("2026-04-05", "Rent", True)]
+        assert month_entries(client, "2026-04", "&search=gy") == [("2026-04-05", "Gym", True)]
+
+    @pytest.mark.parametrize("month", ["2026-13", "2026-1", "march"])
+    def test_rejects_an_invalid_month(self, client, month):
+        assert client.get(f"/api/transactions?month={month}").status_code == 422
+        assert client.get(f"/api/summary?month={month}").status_code == 422
+
+
+class TestProjectedSummary:
+    @pytest.fixture
+    def scenario(self, client, account, make_category, make_transaction, create):
+        housing = make_category("Housing")
+        create(recurring(account, housing, end_date="2026-05-31"))
+        create(recurring(account, description="Salary", type="income", amount=500000, start_date="2026-01-25"))
+        make_transaction(account, 20000, date="2026-04-02", description="Market")
+        generate(client)
+        return housing
+
+    @staticmethod
+    def summary(client, month):
+        return client.get(f"/api/summary?month={month}").json()
+
+    def test_this_month_counts_what_is_still_to_come(self, client, scenario):
+        s = self.summary(client, "2026-03")
+        assert (s["income"], s["projected_income"], s["expenses"], s["projected_expenses"]) == (500000, 500000,
+                                                                                                150000, 0)
+        assert s["month_balance"] == 350000
+        assert s["net_worth"] == 2 * 500000 - 3 * 150000 - 20000
+        assert s["projected_net_worth"] == s["net_worth"] + 500000
+
+    def test_a_later_month_mixes_real_and_projected_entries(self, client, scenario):
+        s = self.summary(client, "2026-04")
+        assert (s["income"], s["projected_income"], s["expenses"], s["projected_expenses"]) == (500000, 500000,
+                                                                                                170000, 150000)
+        assert s["by_category"] == [
+            {"category_id": scenario, "name": "Housing", "color": s["by_category"][0]["color"], "total": 150000},
+            {"category_id": None, "name": "Sem categoria", "color": "#a1a1aa", "total": 20000},
+        ]
+        assert [(e["description"], e["amount"], e.get("projected", False)) for e in s["top_expenses"]] == [
+            ("Rent", 150000, True), ("Market", 20000, False)]
+        assert s["projected_net_worth"] == s["net_worth"] + 2 * 500000 - 150000
+        assert s["history"][-2:] == [
+            {"month": "2026-03", "income": 500000, "expenses": 150000, "projected_income": 500000,
+             "projected_expenses": 0},
+            {"month": "2026-04", "income": 500000, "expenses": 170000, "projected_income": 500000,
+             "projected_expenses": 150000},
+        ]
+
+    def test_stops_at_the_end_date_and_keeps_twelve_months_of_history(self, client, scenario):
+        s = self.summary(client, "2026-06")
+        assert (s["income"], s["expenses"]) == (500000, 0)
+        assert s["projected_net_worth"] == s["net_worth"] + 4 * 500000 - 2 * 150000
+
+        history = self.summary(client, "2027-03")["history"]
+        assert [h["month"] for h in history] == [f"2026-{m:02d}" for m in range(4, 13)] + [
+            f"2027-{m:02d}" for m in range(1, 4)]
+
+    def test_top_expenses_keep_the_five_largest_of_both(self, client, account, make_transaction, create):
+        create(recurring(account, start_date="2026-04-05"))
+        for amount in (100, 200, 300, 400, 500):
+            make_transaction(account, amount, date="2026-04-01")
+        top = self.summary(client, "2026-04")["top_expenses"]
+        assert [e["amount"] for e in top] == [150000, 500, 400, 300, 200]
+
+    def test_past_months_have_nothing_projected(self, client, scenario):
+        s = self.summary(client, "2026-02")
+        assert (s["income"], s["projected_income"], s["expenses"], s["projected_expenses"]) == (500000, 0,
+                                                                                                150000, 0)
+        assert s["projected_net_worth"] == s["net_worth"]
 
 
 class TestManage:
@@ -222,6 +358,7 @@ class TestIsolation:
                                 json=recurring(other_account)).status_code == 404
         assert other_client.delete(f"/api/recurring/{recurring_id}").status_code == 404
         assert generate(other_client) == 0
+        assert other_client.get("/api/transactions?month=2026-04").json() == []
         assert generated(client) == []
         assert client.get("/api/recurring").json()[0]["account_id"] == account
 

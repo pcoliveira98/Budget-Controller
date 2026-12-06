@@ -15,6 +15,11 @@ def nth(frequency: str, start: date, n: int) -> date:
     return date(year, month, min(start.day, monthrange(year, month)[1]))
 
 
+def month_range(month: str) -> tuple[date, date]:
+    first = date.fromisoformat(f"{month}-01")
+    return first, first.replace(day=monthrange(first.year, first.month)[1])
+
+
 def dates_between(frequency: str, start: date, after: Optional[date], until: date) -> list[date]:
     """Occurrences later than `after` (when given) and not later than `until`."""
     dates = []

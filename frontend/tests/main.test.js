@@ -1,7 +1,8 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { $, click, fail, load, lookups, mockApi, settle, submit } from "./helpers.js";
 
-const SUMMARY = { income: 0, expenses: 0, month_balance: 0, net_worth: 0, by_category: [], history: [], top_expenses: [] };
+const SUMMARY = { income: 0, expenses: 0, projected_income: 0, projected_expenses: 0, month_balance: 0, net_worth: 0,
+                  projected_net_worth: 0, by_category: [], history: [], top_expenses: [] };
 const USER = { id: 1, email: "me@example.com" };
 const SIGNED_IN = { access_token: "access-1", user: USER };
 const EXPIRED = fail(401, "Sessão expirada. Entre novamente.");

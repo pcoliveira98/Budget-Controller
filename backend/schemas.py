@@ -58,6 +58,10 @@ class RecurringIn(BaseModel):
         return self
 
 
+class RecurringUpdate(RecurringIn):
+    update_entries_from: Optional[date] = None
+
+
 class GenerateIn(BaseModel):
     today: date
 

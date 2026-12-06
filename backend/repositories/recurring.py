@@ -1,17 +1,22 @@
 import sqlite3
+from typing import Optional
 
 from ..database.connection import fetch_all
+from .filters import entry_filters
 
 FIELDS = ":description, :amount, :type, :account_id, :category_id, :frequency, :start_date, :end_date"
 
 
-def list_all(conn: sqlite3.Connection, user_id: int) -> list[dict]:
-    return fetch_all(conn, """
-        SELECT r.*, a.name AS account_name, c.name AS category_name, c.color AS category_color
+def list_all(conn: sqlite3.Connection, user_id: int, account_id: Optional[int] = None,
+             category_id: Optional[int] = None, text: Optional[str] = None) -> list[dict]:
+    where, params = entry_filters("r", user_id, account_id, category_id, text)
+    return fetch_all(conn, f"""
+        SELECT r.*, a.name AS account_name, c.name AS category_name, c.color AS category_color,
+               (SELECT MAX(t.date) FROM transactions t WHERE t.recurring_id = r.id) AS last_entry_date
         FROM recurring r JOIN accounts a ON a.id = r.account_id
         LEFT JOIN categories c ON c.id = r.category_id
-        WHERE r.user_id = ?
-        ORDER BY r.description, r.id""", (user_id,))
+        WHERE {where}
+        ORDER BY r.description, r.id""", params)
 
 
 def create(conn: sqlite3.Connection, user_id: int, recurring: dict) -> int:

@@ -73,6 +73,37 @@ describe("list", () => {
   });
 });
 
+describe("projected entries", () => {
+  const PROJECTED = { id: null, projected: true, recurring_id: 7, date: "2026-03-25", amount: 150000, type: "expense",
+                      description: "Rent", account_id: 1, account_name: "Main bank", category_id: null,
+                      category_name: null, category_color: null };
+  const RENT = { id: 7, description: "Rent", amount: 150000, type: "expense", frequency: "monthly",
+                 start_date: "2026-01-25", end_date: null, next_date: "2026-03-25", last_entry_date: null,
+                 account_id: 1, category_id: null };
+
+  beforeEach(() => setup({ "GET /transactions": [PROJECTED, ...TRANSACTIONS], "GET /recurring": [RENT] }));
+
+  it("are marked as projected and are not editable as entries", () => {
+    const row = document.querySelector("#transactions-table tr.projected");
+    expect(row.dataset.id).toBeUndefined();
+    expect(row.querySelector(".projected-tag").textContent).toBe("previsto");
+    expect(row.querySelector(".recurring-mark")).not.toBeNull();
+  });
+
+  it("open their recurrence in the Recorrentes tab when clicked", async () => {
+    (await load("core/navigation")).registerPages({ recurring: await load("recurring/page") });
+    (await load("recurring/page")).init();
+
+    await click(document.querySelector("#transactions-table tr.projected td"));
+    await settle();
+
+    expect($("#transaction-modal").open).toBe(false);
+    expect($("#tab-recurring").hidden).toBe(false);
+    expect($("#recurring-modal").open).toBe(true);
+    expect($("#recurring-form").elements.start_date.value).toBe("2026-01-25");
+  });
+});
+
 describe("new transaction", () => {
   it("defaults to today in the current month and to the first day otherwise", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });

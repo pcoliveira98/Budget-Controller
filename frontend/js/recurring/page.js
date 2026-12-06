@@ -1,12 +1,14 @@
 import { api } from "../core/api.js";
 import { $ } from "../core/dom.js";
 import { today } from "../core/format.js";
+import { showTab } from "../core/navigation.js";
 import { loadLookups } from "../core/state.js";
 import { toast } from "../core/toast.js";
 import { createRecurringDialog } from "./dialog.js";
 import { onRowClick, renderTable } from "./table.js";
 
 let items = [];
+let dialog;
 
 // The browser's date decides what is due, since the server runs in UTC.
 export async function generateDue() {
@@ -26,8 +28,15 @@ async function afterChange() {
   await render();
 }
 
+const edit = (id) => dialog.open(items.find((r) => r.id === id));
+
+export async function openRecurring(id) {
+  await showTab("recurring");
+  edit(id);
+}
+
 export function init() {
-  const dialog = createRecurringDialog(afterChange);
+  dialog = createRecurringDialog(afterChange);
   $("#new-recurring").onclick = () => dialog.open();
-  onRowClick((id) => dialog.open(items.find((r) => r.id === id)));
+  onRowClick(edit);
 }
