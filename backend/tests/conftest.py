@@ -21,7 +21,8 @@ OWNER = {"email": "owner@example.com", "password": "owner-password"}
 def anonymous_client(tmp_path, monkeypatch):
     monkeypatch.setattr(connection, "DB_PATH", tmp_path / "test.db")
     database.init()
-    auth.login_throttle.clear()
+    for throttle in auth.THROTTLES:
+        throttle.clear()
     with TestClient(app, base_url="https://testserver") as test_client:
         yield test_client
 

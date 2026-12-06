@@ -12,8 +12,12 @@ from ..security.tokens import REFRESH_TTL, create_access_token, decode_access_to
 
 INVALID_CREDENTIALS = "E-mail ou senha inválidos."
 SESSION_EXPIRED = "Sessão expirada. Entre novamente."
+TOO_MANY_ATTEMPTS = "Muitas tentativas. Tente novamente em alguns minutos."
 
 login_throttle = Throttle(limit=5, window=15 * 60)
+address_throttle = Throttle(limit=20, window=15 * 60)
+signup_throttle = Throttle(limit=5, window=60 * 60)
+THROTTLES = (login_throttle, address_throttle, signup_throttle)
 
 
 @dataclass(frozen=True)
@@ -23,7 +27,10 @@ class SignedIn:
     user: dict
 
 
-def register(conn: sqlite3.Connection, email: str, password: str) -> SignedIn:
+def register(conn: sqlite3.Connection, email: str, password: str, address: str) -> SignedIn:
+    if signup_throttle.blocked(address):
+        raise TooManyRequestsError(TOO_MANY_ATTEMPTS)
+    signup_throttle.record(address)
     if users.get_by_email(conn, email):
         raise ConflictError("E-mail já cadastrado.")
     user_id = users.create(conn, email, hash_password(password))
@@ -31,14 +38,17 @@ def register(conn: sqlite3.Connection, email: str, password: str) -> SignedIn:
     return _start_session(conn, {"id": user_id, "email": email})
 
 
-def login(conn: sqlite3.Connection, email: str, password: str) -> SignedIn:
-    if login_throttle.blocked(email):
-        raise TooManyRequestsError("Muitas tentativas. Tente novamente em alguns minutos.")
+def login(conn: sqlite3.Connection, email: str, password: str, address: str) -> SignedIn:
+    """Failures lock an e-mail only for the address they came from, so others cannot lock its owner out."""
+    attempt = f"{address} {email}"
+    if login_throttle.blocked(attempt) or address_throttle.blocked(address):
+        raise TooManyRequestsError(TOO_MANY_ATTEMPTS)
     user = users.get_by_email(conn, email)
     if not verify_password(password, user and user["password_hash"]):
-        login_throttle.fail(email)
+        login_throttle.record(attempt)
+        address_throttle.record(address)
         raise UnauthorizedError(INVALID_CREDENTIALS)
-    login_throttle.reset(email)
+    login_throttle.reset(attempt)
     sessions.delete_expired_tokens(conn, clock.now())
     return _start_session(conn, {"id": user["id"], "email": user["email"]})
 

@@ -89,9 +89,9 @@ class TestThrottle:
     def test_blocks_a_key_after_the_limit_until_the_window_passes(self):
         now = [0.0]
         throttle = Throttle(limit=2, window=60, clock=lambda: now[0])
-        throttle.fail("a")
+        throttle.record("a")
         assert not throttle.blocked("a")
-        throttle.fail("a")
+        throttle.record("a")
         assert throttle.blocked("a")
         assert not throttle.blocked("b")
         now[0] = 60.0
@@ -99,12 +99,22 @@ class TestThrottle:
 
     def test_reset_and_clear_forget_failures(self):
         throttle = Throttle(limit=1, window=60)
-        throttle.fail("a")
-        throttle.fail("b")
+        throttle.record("a")
+        throttle.record("b")
         throttle.reset("a")
         assert not throttle.blocked("a") and throttle.blocked("b")
         throttle.clear()
         assert not throttle.blocked("b")
+
+    def test_forgets_expired_keys_once_it_tracks_too_many(self):
+        now = [0.0]
+        throttle = Throttle(limit=1, window=60, clock=lambda: now[0], max_keys=2)
+        throttle.record("old")
+        now[0] = 61.0
+        throttle.record("a")
+        throttle.record("b")
+        assert len(throttle) == 2
+        assert throttle.blocked("a") and throttle.blocked("b")
 
 
 class TestSecret:

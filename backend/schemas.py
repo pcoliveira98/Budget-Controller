@@ -1,33 +1,42 @@
 from datetime import date
-from typing import Annotated, Optional
+from typing import Annotated, Literal, Optional
 
 from pydantic import Base64Bytes, BaseModel, Field, StringConstraints
 
+from .statements.models import MAX_DESCRIPTION
+
+MAX_CENTS = 10**13
+
 EntryType = Annotated[str, Field(pattern="^(income|expense)$")]
-Pattern = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2)]
+AccountType = Literal["checking", "savings", "credit_card", "cash", "investment", "crypto"]
+Name = Annotated[str, Field(min_length=1, max_length=100)]
+Description = Annotated[str, Field(max_length=MAX_DESCRIPTION)]
+Color = Annotated[str, Field(pattern="^#[0-9a-fA-F]{6}$")]
+Amount = Annotated[int, Field(gt=0, le=MAX_CENTS)]
+Pattern = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
 Email = Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
 
 
 class AccountIn(BaseModel):
-    name: str = Field(min_length=1)
-    type: str = "checking"
-    initial_balance: int = 0
-    color: str = "#4f7cff"
+    name: Name
+    type: AccountType = "checking"
+    initial_balance: int = Field(default=0, ge=-MAX_CENTS, le=MAX_CENTS)
+    color: Color = "#4f7cff"
     active: bool = True
 
 
 class CategoryIn(BaseModel):
-    name: str = Field(min_length=1)
+    name: Name
     type: EntryType
-    color: str = "#888888"
-    monthly_budget: Optional[int] = None
+    color: Color = "#888888"
+    monthly_budget: Optional[int] = Field(default=None, ge=0, le=MAX_CENTS)
 
 
 class TransactionIn(BaseModel):
     date: date
-    amount: int = Field(gt=0)
+    amount: Amount
     type: EntryType
-    description: str = ""
+    description: Description = ""
     account_id: int
     category_id: Optional[int] = None
 
@@ -39,18 +48,18 @@ class RuleIn(BaseModel):
 
 class ImportPreviewIn(BaseModel):
     account_id: int
-    filename: str
+    filename: Annotated[str, Field(max_length=255)]
     content: Base64Bytes
     mapping: Optional[dict] = None
 
 
 class ImportEntry(BaseModel):
     date: date
-    amount: int = Field(gt=0)
+    amount: Amount
     type: EntryType
-    description: str = ""
+    description: Description = ""
     category_id: Optional[int] = None
-    external_id: str
+    external_id: Annotated[str, Field(min_length=1, max_length=300)]
 
 
 class ImportCommitIn(BaseModel):

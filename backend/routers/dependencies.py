@@ -1,7 +1,7 @@
 import sqlite3
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from ..database.connection import transaction
@@ -18,3 +18,11 @@ def current_user(conn: Connection, credentials: Bearer) -> dict:
 
 
 CurrentUser = Annotated[dict, Depends(current_user)]
+
+
+def client_address(request: Request) -> str:
+    """The caller's IP. Behind a proxy it comes from X-Forwarded-For when uvicorn trusts that proxy."""
+    return request.client.host if request.client else "unknown"
+
+
+ClientAddress = Annotated[str, Depends(client_address)]

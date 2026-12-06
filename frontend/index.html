@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Budget Controller</title>
   <link rel="stylesheet" href="/static/style.css">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="/static/vendor/chart.umd.js"></script>
 </head>
 <body>
   <section id="login-screen" class="login" hidden>
@@ -151,7 +151,7 @@
         <h2>Regras de categorização</h2>
         <p class="hint">Se a descrição do lançamento contém o texto, ele recebe a categoria. Maiúsculas e acentos são ignorados; vale a regra mais específica.</p>
         <form id="rule-form" class="toolbar">
-          <input name="pattern" placeholder="Texto na descrição (ex.: uber)" required minlength="2">
+          <input name="pattern" placeholder="Texto na descrição (ex.: uber)" required minlength="2" maxlength="100">
           <select name="category_id" required></select>
           <button type="submit" class="primary">Adicionar regra</button>
         </form>
@@ -175,7 +175,7 @@
         <label><input type="radio" name="type" value="income"> Receita</label>
       </div>
       <label>Valor (R$)<input name="amount" inputmode="decimal" placeholder="0,00" required autofocus></label>
-      <label>Descrição<input name="description" placeholder="Ex.: Mercado Extra"></label>
+      <label>Descrição<input name="description" placeholder="Ex.: Mercado Extra" maxlength="500"></label>
       <label>Data<input name="date" type="date" required></label>
       <label>Categoria<select name="category_id"></select></label>
       <label>Conta<select name="account_id" required></select></label>
@@ -191,7 +191,7 @@
   <dialog id="account-modal">
     <form id="account-form">
       <h2>Conta</h2>
-      <label>Nome<input name="name" required autofocus></label>
+      <label>Nome<input name="name" required maxlength="100" autofocus></label>
       <label>Tipo
         <select name="type">
           <option value="checking">Conta corrente</option>
@@ -217,7 +217,7 @@
   <dialog id="category-modal">
     <form id="category-form">
       <h2>Categoria</h2>
-      <label>Nome<input name="name" required autofocus></label>
+      <label>Nome<input name="name" required maxlength="100" autofocus></label>
       <label>Tipo
         <select name="type"><option value="expense">Despesa</option><option value="income">Receita</option></select>
       </label>
