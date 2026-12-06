@@ -19,3 +19,9 @@ def _stored_secret(path: Path) -> str:
         path.write_text(secrets.token_urlsafe(64))
         path.chmod(0o600)
     return path.read_text().strip()
+
+
+def allowed_emails() -> frozenset[str]:
+    """E-mails that may sign up. Empty: only the first account. "*": anyone."""
+    emails = os.environ.get("ALLOWED_EMAILS", "").split(",")
+    return frozenset(email.strip().lower() for email in emails if email.strip())

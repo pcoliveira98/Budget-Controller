@@ -5,8 +5,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import database
-from .errors import (ConflictError, DomainError, InvalidInputError, InvalidReferenceError, NotFoundError,
-                     TooManyRequestsError, UnauthorizedError)
+from .errors import (ConflictError, DomainError, ForbiddenError, InvalidInputError, InvalidReferenceError,
+                     NotFoundError, TooManyRequestsError, UnauthorizedError)
 from .routers import accounts, auth, categories, imports, rules, summary, transactions
 from .routers.dependencies import current_user
 from .security.body_limit import BodyLimit
@@ -15,7 +15,7 @@ from .settings import COOKIE_SECURE
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 MAX_BODY_BYTES = 5 * 1024 * 1024
 ERROR_STATUS = {NotFoundError: 404, ConflictError: 409, InvalidInputError: 422, InvalidReferenceError: 400,
-                UnauthorizedError: 401, TooManyRequestsError: 429}
+                UnauthorizedError: 401, ForbiddenError: 403, TooManyRequestsError: 429}
 SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'self'; style-src-attr 'unsafe-inline'; object-src 'none'; "
                                "base-uri 'none'; form-action 'self'; frame-ancestors 'none'",

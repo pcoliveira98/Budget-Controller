@@ -3,16 +3,18 @@ from dataclasses import dataclass
 
 from ..database.ownership import claim_unowned
 from ..database.seed import seed_user
-from ..errors import ConflictError, TooManyRequestsError, UnauthorizedError
+from ..errors import ConflictError, ForbiddenError, TooManyRequestsError, UnauthorizedError
 from ..repositories import sessions, users
 from ..security import clock
 from ..security.passwords import hash_password, verify_password
 from ..security.throttle import Throttle
 from ..security.tokens import REFRESH_TTL, create_access_token, decode_access_token, hash_token, new_refresh_token
+from ..settings import allowed_emails
 
 INVALID_CREDENTIALS = "E-mail ou senha inválidos."
 SESSION_EXPIRED = "Sessão expirada. Entre novamente."
 TOO_MANY_ATTEMPTS = "Muitas tentativas. Tente novamente em alguns minutos."
+SIGN_UP_CLOSED = "Cadastro não permitido para este e-mail."
 
 login_throttle = Throttle(limit=5, window=15 * 60)
 address_throttle = Throttle(limit=20, window=15 * 60)
@@ -31,6 +33,8 @@ def register(conn: sqlite3.Connection, email: str, password: str, address: str) 
     if signup_throttle.blocked(address):
         raise TooManyRequestsError(TOO_MANY_ATTEMPTS)
     signup_throttle.record(address)
+    if not _may_sign_up(conn, email):
+        raise ForbiddenError(SIGN_UP_CLOSED)
     if users.get_by_email(conn, email):
         raise ConflictError("E-mail já cadastrado.")
     user_id = users.create(conn, email, hash_password(password))
@@ -76,6 +80,14 @@ def authenticate(conn: sqlite3.Connection, access_token: str | None) -> dict:
     if not claims or not sessions.is_active(conn, claims["sid"], int(claims["sub"])):
         raise UnauthorizedError(SESSION_EXPIRED)
     return users.get(conn, int(claims["sub"]))
+
+
+def _may_sign_up(conn: sqlite3.Connection, email: str) -> bool:
+    """Checked before looking the e-mail up, so people outside the list learn nothing about who is signed up."""
+    allowed = allowed_emails()
+    if not allowed:
+        return users.count(conn) == 0
+    return "*" in allowed or email in allowed
 
 
 def _prepare_data(conn: sqlite3.Connection, user_id: int) -> None:

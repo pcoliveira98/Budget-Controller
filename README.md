@@ -15,6 +15,8 @@ Add your own banks, cards and investment accounts in the Contas tab.
 ## Accounts and sessions
 Create an account on the sign-in screen. Passwords are hashed with Argon2id.
 
+Sign-up is closed by default: only the first account can be created. To let other people in, list their e-mails in `ALLOWED_EMAILS` (see below). An e-mail outside the list is refused before the app checks whether it is already registered, so outsiders cannot find out who uses it.
+
 Each user only sees and changes their own accounts, categories, entries and rules. New users start with the default categories and a "Carteira" account. The first account created on a database from before sign-in existed takes over its data.
 
 - The access token (JWT, 5 minutes) is kept only in the page memory and sent as `Authorization: Bearer`.
@@ -27,6 +29,7 @@ Each user only sees and changes their own accounts, categories, entries and rule
 
 Settings (environment variables):
 - `JWT_SECRET`: signing key. When unset, a random one is created in `data/jwt-secret`.
+- `ALLOWED_EMAILS`: comma-separated e-mails that may sign up, or `*` for anyone. Empty means only the first account. For the local app, put it in a `.env` file next to `docker-compose.yml` (for example `ALLOWED_EMAILS=you@example.com,friend@example.com`). `.env` is ignored by Git, so the e-mails stay out of the repository.
 - `COOKIE_SECURE`: defaults to `true`, which also sends `Strict-Transport-Security`. `docker-compose.yml` sets it to `false` because the local app runs on plain http. Keep it `true` behind HTTPS.
 - `FORWARDED_ALLOW_IPS`: read by uvicorn. Behind a reverse proxy, set it to the proxy's IP so the real client IP is taken from `X-Forwarded-For`. Without it, every request seems to come from the proxy and the per-IP limits apply to everyone at once.
 

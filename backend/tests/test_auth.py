@@ -9,7 +9,7 @@ from backend.database import connection
 from backend.main import app
 from backend.security import clock
 from backend.security.tokens import ACCESS_TTL, REFRESH_TTL, create_access_token
-from backend.services.auth import INVALID_CREDENTIALS, SESSION_EXPIRED
+from backend.services.auth import INVALID_CREDENTIALS, SESSION_EXPIRED, SIGN_UP_CLOSED
 
 USER = {"email": "user@example.com", "password": "correct horse"}
 PROTECTED = [
@@ -124,6 +124,44 @@ class TestRegister:
         assert response.status_code == 429
         assert "set-cookie" not in response.headers
         assert register(from_address("198.51.100.4"), email="user5@example.com").status_code == 201
+
+
+def users_count():
+    return len(rows("SELECT id FROM users"))
+
+
+def expect_sign_up_refused(response):
+    assert response.status_code == 403
+    assert response.json()["detail"] == SIGN_UP_CLOSED
+    assert "set-cookie" not in response.headers
+
+
+class TestSignUpPolicy:
+    def test_without_a_list_only_the_first_account_can_be_created(self, api, monkeypatch):
+        monkeypatch.delenv("ALLOWED_EMAILS")
+        signed_in(register(api))
+        expect_sign_up_refused(register(api, email="second@example.com"))
+        assert users_count() == 1
+
+    def test_with_a_list_only_listed_emails_can_sign_up(self, api, monkeypatch):
+        monkeypatch.setenv("ALLOWED_EMAILS", " Friend@Example.com , user@example.com,")
+        expect_sign_up_refused(register(api, email="stranger@example.com"))
+        assert users_count() == 0
+        signed_in(register(api))
+        signed_in(register(api, email="friend@example.com"))
+        assert users_count() == 2
+
+    def test_people_outside_the_list_cannot_tell_who_signed_up(self, api, user, monkeypatch):
+        monkeypatch.setenv("ALLOWED_EMAILS", "friend@example.com")
+        expect_sign_up_refused(register(api))
+        expect_sign_up_refused(register(api, email="nobody@example.com"))
+        assert register(api, email="friend@example.com").status_code == 201
+        assert register(api, email="friend@example.com").status_code == 409
+
+    def test_a_star_lets_anyone_sign_up(self, api, monkeypatch):
+        monkeypatch.setenv("ALLOWED_EMAILS", "*")
+        for i in range(3):
+            signed_in(register(api, email=f"user{i}@example.com"))
 
 
 class TestLogin:

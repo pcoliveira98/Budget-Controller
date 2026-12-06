@@ -6,6 +6,7 @@ import pytest
 
 os.environ.setdefault("DATABASE_PATH", os.path.join(tempfile.mkdtemp(), "bootstrap.db"))
 os.environ.setdefault("JWT_SECRET", "test-secret-that-is-long-enough-for-hs256")
+os.environ.setdefault("ALLOWED_EMAILS", "*")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
