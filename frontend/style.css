@@ -138,3 +138,4 @@ button.link { background: none; border: 0; color: var(--accent); cursor: pointer
 tr.projected { opacity: .6; }
 .projected-tag { margin-left: 8px; padding: 1px 7px; border: 1px solid var(--border); border-radius: 999px; font-size: .75rem; color: var(--muted); }
 .card small { color: var(--muted); font-size: .8rem; }
+.replace { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; color: var(--muted); }

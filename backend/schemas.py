@@ -85,6 +85,7 @@ class ImportEntry(BaseModel):
     description: Description = ""
     category_id: Optional[int] = None
     external_id: Annotated[str, Field(min_length=1, max_length=300)]
+    replaces_id: Optional[int] = None
 
 
 class ImportCommitIn(BaseModel):

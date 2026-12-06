@@ -117,8 +117,8 @@ def test_imported_entries_store_payloads_verbatim(client, make_account, other_cl
                 "external_id": payload}
     body = {"account_id": account, "entries": [imported], "mapping": {"note": payload}}
 
-    assert client.post("/api/import/commit", json=body).json() == {"inserted": 1, "ignored": 0}
-    assert client.post("/api/import/commit", json=body).json() == {"inserted": 0, "ignored": 1}
+    assert client.post("/api/import/commit", json=body).json() == {"inserted": 1, "updated": 0, "ignored": 0}
+    assert client.post("/api/import/commit", json=body).json() == {"inserted": 0, "updated": 0, "ignored": 1}
 
     assert [t["description"] for t in client.get("/api/transactions").json()] == [payload]
     assert client.get(f"/api/import/profile/{account}").json() == {"mapping": {"note": payload}}

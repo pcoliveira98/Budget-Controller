@@ -60,6 +60,27 @@ def update_recurring_entries(conn: sqlite3.Connection, user_id: int, recurring_i
                         {**recurring, "recurring_id": recurring_id, "user_id": user_id, "since": since}).rowcount
 
 
+def unmatched_recurring(conn: sqlite3.Connection, account_id: int, first: str, last: str) -> list[dict]:
+    """Entries created by recurrences that no statement line has replaced yet."""
+    return fetch_all(conn, """SELECT id, date, amount, type, description, category_id FROM transactions
+                              WHERE account_id = ? AND recurring_id IS NOT NULL AND external_id IS NULL
+                              AND date BETWEEN ? AND ? ORDER BY date, id""", (account_id, first, last))
+
+
+def reconcile(conn: sqlite3.Connection, user_id: int, account_id: int, entry: dict) -> bool:
+    """Gives a recurring entry the statement's amount, date and id. The date stays when the recurrence
+    already has an entry on the new one."""
+    return conn.execute("""
+        UPDATE transactions SET amount = :amount, category_id = :category_id, external_id = :external_id,
+            date = CASE WHEN EXISTS (SELECT 1 FROM transactions o WHERE o.recurring_id = transactions.recurring_id
+                                     AND o.date = :date AND o.id <> transactions.id) THEN date ELSE :date END
+        WHERE id = :replaces_id AND user_id = :user_id AND account_id = :account_id AND type = :type
+          AND recurring_id IS NOT NULL AND external_id IS NULL
+          AND NOT EXISTS (SELECT 1 FROM transactions d WHERE d.account_id = :account_id
+                          AND d.external_id = :external_id)""",
+                        {**entry, "user_id": user_id, "account_id": account_id}).rowcount > 0
+
+
 def imported_ids(conn: sqlite3.Connection, account_id: int) -> set[str]:
     rows = conn.execute("SELECT external_id FROM transactions WHERE account_id = ? AND external_id IS NOT NULL",
                         (account_id,))

@@ -51,6 +51,7 @@ In the Importar tab, pick an account and an OFX or CSV file exported by your ban
 - OFX is parsed automatically and is the most reliable format.
 - For CSV, confirm which columns hold the date, description and amount (or debit/credit). The mapping is saved per account.
 - Entries already imported are detected and skipped, so overlapping statements are safe.
+- A line that pays an entry created by a recurrence updates that entry with the statement's amount and date instead of adding a new one, so an estimated bill is not counted twice. They pair when both have the same type, dates at most 5 days apart and amounts at most twice each other. The closest pairs win. The preview shows each pair, and unchecking it imports the line as a new entry.
 - Categories are suggested by the rules in the Regras tab (case- and accent-insensitive "description contains" match; the longest pattern wins).
 
 ## Recurring entries

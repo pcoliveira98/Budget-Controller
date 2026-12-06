@@ -46,7 +46,9 @@ async function commit() {
   const mapping = current.result.format === "csv" ? readMapping(current.result.mapping) : null;
   try {
     const result = await api("/import/commit", { method: "POST", body: { account_id: accountId(), entries, mapping } });
-    toast(`${result.inserted} lançamentos importados` + (result.ignored ? ` · ${result.ignored} ignorados` : ""));
+    toast(`${result.inserted} lançamentos importados`
+      + (result.updated ? ` · ${result.updated} recorrentes atualizados` : "")
+      + (result.ignored ? ` · ${result.ignored} ignorados` : ""));
     reset();
   } catch (err) {
     toast(err.message);
